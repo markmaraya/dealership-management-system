@@ -1,5 +1,5 @@
 import { environment } from '../../../environments/environment';
-import { Component, Input, ChangeDetectionStrategy } from '@angular/core';
+import { Component, ChangeDetectionStrategy, input } from '@angular/core';
 import { Units } from '../../models/units';
 import { MatSortModule } from '@angular/material/sort';
 import { MatTableModule } from '@angular/material/table';
@@ -21,9 +21,9 @@ import { MatCardModule } from '@angular/material/card';
     ]
 })
 export class PrintUnitDetailsComponent {
-  @Input() units!: Units;
-  @Input() showExpenses: number = 0;
-  @Input() total: number = 0;
+  readonly units = input.required<Units>();
+  readonly showExpenses = input<number>(0);
+  readonly total = input<number>(0);
 
   environmentApiUrl = environment.apiUrl;
   printDisplayedColumns: string[] = [

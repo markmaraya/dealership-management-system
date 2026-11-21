@@ -1,5 +1,5 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, AfterViewInit, ViewChild, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ChangeDetectionStrategy, viewChild }{ Component, OnInit, AfterViewInit, ChangeDetectionStrategy, viewChild } from '@angular/core';
 import {
   UntypedFormControl,
   FormGroupDirective,
@@ -67,8 +67,8 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 export class SoldUnitsComponent implements OnInit, AfterViewInit {
   socket = io(environment.apiUrl);
 
-  @ViewChild(MatPaginator) paginator!: MatPaginator;
-  @ViewChild(MatSort) sort!: MatSort;
+  readonly paginator = viewChild.required(MatPaginator);readonly paginator = viewChild.required(MatPaginator);
+  readonly sort = viewChild.required(MatSort);readonly sort = viewChild.required(MatSort);
 
   salesForm!: UntypedFormGroup;
   unitsForm!: UntypedFormGroup;
@@ -110,9 +110,11 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    if (this.data && this.paginator && this.sort) {
-      this.data.paginator = this.paginator;
-      this.data.sort = this.sort;
+    const paginator = this.paginator();
+    const sort = this.sort();
+    if (this.data && paginator && sort) {
+      this.data.paginator = paginator;
+      this.data.sort = sort;
     }
   }
 
@@ -124,8 +126,8 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
         );
 
         this.data = new MatTableDataSource<Units>(filteredRes);
-        this.data.paginator = this.paginator;
-        this.data.sort = this.sort;
+        this.data.paginator = this.paginator();
+        this.data.sort = this.sort();
         if (this.salesForm.value.searchWord) {
           this.applyFilter(
             this.salesForm.value.searchWord,
