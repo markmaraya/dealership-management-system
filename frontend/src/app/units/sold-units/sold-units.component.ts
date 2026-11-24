@@ -1,5 +1,11 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, AfterViewInit, ChangeDetectionStrategy, viewChild }{ Component, OnInit, AfterViewInit, ChangeDetectionStrategy, viewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  viewChild,
+} from '@angular/core';
 import {
   UntypedFormControl,
   FormGroupDirective,
@@ -43,11 +49,11 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 }
 
 @Component({
-    selector: 'app-sold-units',
-    templateUrl: './sold-units.component.html',
-    styleUrls: ['./sold-units.component.scss'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [
+  selector: 'app-sold-units',
+  templateUrl: './sold-units.component.html',
+  styleUrls: ['./sold-units.component.scss'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [
     MatProgressSpinnerModule,
     FormsModule,
     ReactiveFormsModule,
@@ -61,14 +67,14 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
     MatSortModule,
     RouterLink,
     MatPaginatorModule,
-    MatDialogModule
-]
+    MatDialogModule,
+  ],
 })
 export class SoldUnitsComponent implements OnInit, AfterViewInit {
   socket = io(environment.apiUrl);
 
-  readonly paginator = viewChild.required(MatPaginator);readonly paginator = viewChild.required(MatPaginator);
-  readonly sort = viewChild.required(MatSort);readonly sort = viewChild.required(MatSort);
+  readonly paginator = viewChild(MatPaginator);
+  readonly sort = viewChild(MatSort);
 
   salesForm!: UntypedFormGroup;
   unitsForm!: UntypedFormGroup;
