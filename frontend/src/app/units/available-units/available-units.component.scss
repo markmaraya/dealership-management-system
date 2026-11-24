@@ -96,6 +96,10 @@
   border: solid 1px #eeeeee;
   border-radius: 0.6em;
 
+  @media (max-width: 960px) {
+    max-width: 95%;
+  }
+
   .table-wrapper {
     height: calc(100vh - 310px);
     margin: 0 1em 1em;
@@ -104,8 +108,16 @@
     overflow: hidden;
 
     .table-scroll-wrapper {
-      height: inherit;
+      height: 100%;
+      width: 100%;
+      overflow-x: auto;
       overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+
+      table.mat-mdc-table {
+        width: 100%;
+        min-width: 700px;
+      }
     }
   }
 
@@ -128,14 +140,13 @@
 }
 
 .actions-column {
-  position: relative;
-  min-width: 114px;
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
 }
 
 .sold-button {
-  position: absolute;
-  left: calc(50% - 68px);
-  top: calc(50% - 18px);
+  white-space: nowrap;
 }
 
 .no-data-row {
