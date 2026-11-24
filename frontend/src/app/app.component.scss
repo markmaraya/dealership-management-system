@@ -30,11 +30,14 @@
   }
 }
 
-.app-sidenav {
-  width: 260px;
+.sidenav {
   background-color: var(--mat-sys-surface-container-low);
   color: var(--mat-sys-on-surface);
   border-right: 1px solid var(--mat-sys-outline-variant);
+}
+
+.app-sidenav {
+  width: 260px;
 
   .header-title {
     padding: 0.8em 1em;
