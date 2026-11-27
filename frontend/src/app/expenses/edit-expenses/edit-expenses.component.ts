@@ -1,5 +1,5 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { io } from 'socket.io-client';
 import { Router } from '@angular/router';
 import { ApiService } from '../../api.service';
@@ -43,19 +43,18 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 }
 
 @Component({
-    selector: 'app-edit-expenses',
-    templateUrl: './edit-expenses.component.html',
-    styleUrls: ['./edit-expenses.component.scss'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [
+  selector: 'app-edit-expenses',
+  templateUrl: './edit-expenses.component.html',
+  styleUrls: ['./edit-expenses.component.scss'],
+  imports: [
     MatDialogModule,
     FormsModule,
     ReactiveFormsModule,
     MatFormFieldModule,
     MatInputModule,
     MatButtonModule,
-    MatIconModule
-]
+    MatIconModule,
+  ],
 })
 export class EditExpensesComponent implements OnInit {
   socket = io(environment.apiUrl);

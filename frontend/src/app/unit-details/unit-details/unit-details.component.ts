@@ -1,10 +1,15 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, signal, computed } from '@angular/core';
 import { io } from 'socket.io-client';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
 import { Clipboard } from '@angular/cdk/clipboard';
-import { DatePipe, CommonModule, NgTemplateOutlet, DecimalPipe } from '@angular/common';
+import {
+  DatePipe,
+  CommonModule,
+  NgTemplateOutlet,
+  DecimalPipe,
+} from '@angular/common';
 import { ApiService } from '../../api.service';
 import { Units } from '../../models/units';
 import { Gallery } from '../../models/gallery';
@@ -29,46 +34,35 @@ import { MatCardModule } from '@angular/material/card';
 import { NgxPrintDirective } from 'ngx-print';
 
 @Component({
-    selector: 'app-unit-details',
-    templateUrl: './unit-details.component.html',
-    styleUrls: ['./unit-details.component.scss'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [
-        CommonModule,
-        MatCardModule,
-        MatProgressSpinnerModule,
-        MatToolbarModule,
-        MatButtonModule,
-        MatIconModule,
-        NgTemplateOutlet,
-        MatMenuModule,
-        NgxPrintDirective,
-        MatTooltipModule,
-        RouterLink,
-        MatTableModule,
-        MatSortModule,
-        PrintUnitDetailsComponent,
-        DecimalPipe,
-        DatePipe,
-        MatDialogModule,
-        MatSnackBarModule,
-    ]
+  selector: 'app-unit-details',
+  templateUrl: './unit-details.component.html',
+  styleUrls: ['./unit-details.component.scss'],
+  imports: [
+    CommonModule,
+    MatCardModule,
+    MatProgressSpinnerModule,
+    MatToolbarModule,
+    MatButtonModule,
+    MatIconModule,
+    NgTemplateOutlet,
+    MatMenuModule,
+    NgxPrintDirective,
+    MatTooltipModule,
+    RouterLink,
+    MatTableModule,
+    MatSortModule,
+    PrintUnitDetailsComponent,
+    DecimalPipe,
+    DatePipe,
+    MatDialogModule,
+    MatSnackBarModule,
+  ],
 })
 export class UnitDetailsComponent implements OnInit {
   socket = io(environment.apiUrl);
 
   _id: any;
   gallery: Gallery = { id: '', imageUrl: '', uploaded: null, unitCode: '' };
-  units: Units = {
-    id: '',
-    unitCode: '',
-    makeAndModel: '',
-    bodyType: '',
-    chasisCode: '',
-    status: '',
-    expenses: [],
-    imageFile: this.gallery,
-  };
   displayedColumns: string[] = [
     'amount',
     'description',
@@ -82,10 +76,26 @@ export class UnitDetailsComponent implements OnInit {
     'encodedBy',
     'dateEncoded',
   ];
-  isLoadingResults = true;
-  showExpenses = 0;
-  total = 0;
   environmentApiUrl = environment.apiUrl;
+
+  units = signal<Units>({
+    id: '',
+    unitCode: '',
+    makeAndModel: '',
+    bodyType: '',
+    chasisCode: '',
+    status: '',
+    expenses: [],
+    imageFile: this.gallery,
+  });
+  isLoadingResults = signal(false);
+  showExpenses = computed(() => this.units().expenses?.length ?? 0);
+  total = computed(() =>
+    (this.units().expenses ?? []).reduce(
+      (accum: number, x: any) => accum + (Number(x.amount) || 0),
+      0,
+    ),
+  );
 
   constructor(
     private route: ActivatedRoute,
@@ -111,18 +121,24 @@ export class UnitDetailsComponent implements OnInit {
   }
 
   getUnitsDetails(id: string, imgId?: string) {
-    this.api.getUnitsById(id, imgId).subscribe((data: any) => {
-      this.units = data;
-      this.getExpenses(id);
-      this.isLoadingResults = false;
+    this.isLoadingResults.set(true);
+    this.api.getUnitsById(id, imgId).subscribe({
+      next: (data: any) => {
+        this.units.set(data);
+        this.getExpenses(id);
+      },
+      error: (err) => {
+        console.log(err);
+        this.isLoadingResults.set(false);
+      },
     });
   }
 
   deleteUnits(id: any) {
-    this.isLoadingResults = true;
+    this.isLoadingResults.set(true);
     this.api.deleteUnits(id).subscribe(
       (res) => {
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
         this.snackBar.open(
           `Unit ${res.unitCode} removed successfully`,
           'Close',
@@ -136,25 +152,30 @@ export class UnitDetailsComponent implements OnInit {
       },
       (err) => {
         console.log(err);
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
         this.snackBar.open('Error removing unit', 'Close', { duration: 3000 });
       },
     );
   }
 
   getExpenses(id: string) {
-    this.api.getExpensesByUnitCode(id).subscribe(
-      (res: any) => {
-        this.units.expenses = res;
-        this.showExpenses = this.units.expenses.length;
-        this.calculateTotal();
+    this.api.getExpensesByUnitCode(id).subscribe({
+      next: (res: any) => {
+        this.units.update((current) => ({
+          ...current,
+          expenses: res,
+        }));
+        this.isLoadingResults.set(false);
       },
-      (err) => {
+      error: (err) => {
         console.log(err);
-        this.isLoadingResults = false;
-        this.showExpenses = 0;
+        this.units.update((current) => ({
+          ...current,
+          expenses: [],
+        }));
+        this.isLoadingResults.set(false);
       },
-    );
+    });
   }
 
   openAddExpensesDialog(id: any, unitCode: string) {
@@ -176,7 +197,7 @@ export class UnitDetailsComponent implements OnInit {
     const confirmDialog = this.dialog.open(ConfirmationDialogComponent, {
       data: {
         title: 'Confirm Remove Unit',
-        message: `Are you sure you want to remove unit ${this.units.unitCode}?`,
+        message: `Are you sure you want to remove unit ${this.units().unitCode}?`,
       },
     });
     confirmDialog.afterClosed().subscribe((result) => {
@@ -216,10 +237,10 @@ export class UnitDetailsComponent implements OnInit {
   }
 
   deleteExpenses(id: any) {
-    this.isLoadingResults = true;
+    this.isLoadingResults.set(true);
     this.api.deleteExpenses(id).subscribe(
       (res) => {
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
         this.socket.emit('updatedata', res);
         this.snackBar.open('Expenses removed successfully', 'Close', {
           duration: 5000,
@@ -232,7 +253,7 @@ export class UnitDetailsComponent implements OnInit {
       },
       (err) => {
         console.log(err);
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
         this.snackBar.open('Error removing expenses', 'Close', {
           duration: 3000,
         });
@@ -248,16 +269,6 @@ export class UnitDetailsComponent implements OnInit {
   ) {
     this.clipboard.copy(
       `${amount.toUpperCase()} ${description.toUpperCase()} ${encodedBy.toUpperCase()} ${this.datePipe.transform(dateEncoded, 'MMM d, y, h:mm:ss a')}`,
-    );
-  }
-
-  private calculateTotal() {
-    const amounts = this.units.expenses.map((x: any) => {
-      return Number(x.amount);
-    });
-    this.total = amounts.reduce(
-      (accum: number, curr: number) => accum + curr,
-      0,
     );
   }
 }

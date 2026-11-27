@@ -1,5 +1,5 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
 import { io } from 'socket.io-client';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../api.service';
@@ -44,11 +44,10 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 }
 
 @Component({
-    selector: 'app-edit-unit-details',
-    templateUrl: './edit-unit-details.component.html',
-    styleUrls: ['./edit-unit-details.component.scss'],
-    changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [
+  selector: 'app-edit-unit-details',
+  templateUrl: './edit-unit-details.component.html',
+  styleUrls: ['./edit-unit-details.component.scss'],
+  imports: [
     MatDialogModule,
     FormsModule,
     ReactiveFormsModule,
@@ -57,8 +56,8 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
     MatSelectModule,
     MatOptionModule,
     MatIconModule,
-    MatButtonModule
-]
+    MatButtonModule,
+  ],
 })
 export class EditUnitDetailsComponent implements OnInit {
   socket = io(environment.apiUrl);
