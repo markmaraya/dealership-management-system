@@ -2,10 +2,10 @@
   <button class="close-button" mat-icon-button mat-dialog-close>
     <mat-icon>close</mat-icon>
   </button>
-  @if (gallery.imageUrl?.length > 0) {
+  @if (gallery().imageUrl?.length > 0) {
     <img
-      [src]="environmentApiUrl + gallery.imageUrl"
-      alt="{{ gallery.id }}"
-      />
+      [src]="environmentApiUrl + gallery().imageUrl"
+      alt="{{ gallery().id }}"
+    />
   }
 </div>

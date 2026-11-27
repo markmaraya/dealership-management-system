@@ -1,9 +1,5 @@
 import { environment } from '../../../environments/environment';
-import {
-  Component,
-  OnInit,
-  inject,
-} from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import {
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -23,9 +19,15 @@ import { MatButtonModule } from '@angular/material/button';
 })
 export class ImagePreviewDialogComponent implements OnInit {
   _id!: string;
-  gallery: Gallery = { id: '', imageUrl: '', uploaded: null, unitCode: '' };
   environmentApiUrl = environment.apiUrl;
   public data = inject<any>(MAT_DIALOG_DATA);
+
+  gallery = signal<Gallery>({
+    id: '',
+    imageUrl: '',
+    uploaded: null,
+    unitCode: '',
+  });
 
   constructor(
     public dialogRef: MatDialogRef<ImagePreviewDialogComponent>,
@@ -38,7 +40,7 @@ export class ImagePreviewDialogComponent implements OnInit {
 
   getImageById(id: string): void {
     this.api.getGalleryById(id).subscribe((data: any) => {
-      this.gallery = data;
+      this.gallery.set(data);
     });
   }
 }
