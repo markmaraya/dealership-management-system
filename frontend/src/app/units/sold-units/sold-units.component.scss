@@ -89,6 +89,7 @@
   max-width: 77%;
   border: solid 1px #eeeeee;
   border-radius: 0.6em;
+  background-color: var(--mat-sys-surface-container-low);
 
   .table-wrapper {
     height: calc(100vh - 310px);
@@ -105,9 +106,8 @@
 
   .toolbar {
     height: 100%;
-    padding: 0.4em 1em;
+    padding: 1em 1em 0.4em;
     display: flex;
-    align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
   }
