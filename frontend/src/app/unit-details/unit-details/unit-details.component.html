@@ -82,36 +82,26 @@
 
   <div class="table-container">
     <div class="toolbar">
-      <mat-toolbar>
-        <span>Expenses</span>
+      <mat-toolbar class="expenses-toolbar">
+        <span class="toolbar-title">Expenses</span>
 
         <span class="spacer"></span>
 
         <button
+          type="button"
           class="add-expenses-button"
           matButton="filled"
           (click)="openAddExpensesDialog(_id, units().unitCode)"
         >
-          <mat-icon>add</mat-icon><span>Add Expenses</span>
+          <mat-icon>add</mat-icon>
+          <span class="add-label">Add Expenses</span>
         </button>
 
         <div class="icon-buttons">
-          <ng-container *ngTemplateOutlet="iconButtons"></ng-container>
-        </div>
-
-        <div class="menu">
-          <button matIconButton [matMenuTriggerFor]="menu">
-            <mat-icon>more_vert</mat-icon>
-          </button>
-          <mat-menu #menu="matMenu">
-            <ng-container *ngTemplateOutlet="iconButtonsMenu"></ng-container>
-          </mat-menu>
-        </div>
-
-        <ng-template #iconButtons>
           <button
+            type="button"
             matIconButton
-            class="primary-icon-btn"
+            class="action-icon-btn"
             [useExistingCss]="true"
             printSectionId="print-section"
             ngxPrint
@@ -120,63 +110,31 @@
           >
             <mat-icon>print</mat-icon>
           </button>
-          <button
-            matIconButton
-            class="primary-icon-btn"
-            (click)="openEditUnitDialog(_id)"
-            matTooltip="Edit Unit"
-          >
-            <mat-icon>edit</mat-icon>
-          </button>
-          <button
-            matIconButton
-            (click)="openDeleteUnitDialog(_id)"
-            matTooltip="Delete Unit"
-          >
-            <mat-icon>delete</mat-icon>
-          </button>
-          <button
-            mat-button
-            [routerLink]="
-              units().status?.toLowerCase() === 'sold'
-                ? ['/units/sold-units']
-                : ['/units/available-units']
-            "
-            [state]="{ status: units().status }"
-          >
-            Back
-          </button>
-        </ng-template>
 
-        <ng-template #iconButtonsMenu>
           <button
+            type="button"
             matIconButton
-            class="primary-icon-btn"
-            [useExistingCss]="true"
-            printSectionId="print-section"
-            ngxPrint
-            matTooltip="Print Expenses"
-            [disabled]="showExpenses() === 0"
-          >
-            <mat-icon>print</mat-icon>
-          </button>
-          <button
-            matIconButton
-            class="primary-icon-btn"
+            class="action-icon-btn"
             (click)="openEditUnitDialog(_id)"
             matTooltip="Edit Unit"
           >
             <mat-icon>edit</mat-icon>
           </button>
+
           <button
+            type="button"
             matIconButton
+            class="action-icon-btn delete-icon-btn"
             (click)="openDeleteUnitDialog(_id)"
             matTooltip="Delete Unit"
           >
             <mat-icon>delete</mat-icon>
           </button>
+
           <button
-            matIconButton
+            type="button"
+            matButton="outlined"
+            class="back-button"
             [routerLink]="
               units().status?.toLowerCase() === 'sold'
                 ? ['/units/sold-units']
@@ -185,8 +143,67 @@
             [state]="{ status: units().status }"
           >
             <mat-icon>arrow_back</mat-icon>
+            <span>Back</span>
           </button>
-        </ng-template>
+        </div>
+
+        <div class="menu">
+          <button
+            type="button"
+            matIconButton
+            [matMenuTriggerFor]="menu"
+            aria-label="More expense actions"
+          >
+            <mat-icon>more_vert</mat-icon>
+          </button>
+
+          <mat-menu #menu="matMenu">
+            <button
+              type="button"
+              mat-menu-item
+              [useExistingCss]="true"
+              printSectionId="print-section"
+              ngxPrint
+              [disabled]="showExpenses() === 0"
+            >
+              <mat-icon matMenuItemIcon>print</mat-icon>
+              <span>Print Expenses</span>
+            </button>
+
+            <button
+              type="button"
+              mat-menu-item
+              (click)="openEditUnitDialog(_id)"
+            >
+              <mat-icon matMenuItemIcon>edit</mat-icon>
+              <span>Edit Unit</span>
+            </button>
+
+            <button
+              type="button"
+              mat-menu-item
+              class="delete-menu-item"
+              (click)="openDeleteUnitDialog(_id)"
+            >
+              <mat-icon matMenuItemIcon>delete</mat-icon>
+              <span>Delete Unit</span>
+            </button>
+
+            <button
+              type="button"
+              mat-menu-item
+              [routerLink]="
+                units().status?.toLowerCase() === 'sold'
+                  ? ['/units/sold-units']
+                  : ['/units/available-units']
+              "
+              [state]="{ status: units().status }"
+            >
+              <mat-icon matMenuItemIcon>arrow_back</mat-icon>
+              <span>Back</span>
+            </button>
+          </mat-menu>
+        </div>
       </mat-toolbar>
     </div>
 

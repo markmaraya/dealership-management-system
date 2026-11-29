@@ -226,23 +226,113 @@
   max-width: 80%;
   border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 0.6em;
+  background-color: var(--mat-sys-surface-container-low);
 
   .toolbar {
-    height: 100%;
-    padding: 0.4em 0;
+    padding: 0.5rem 0;
 
-    mat-toolbar {
-      gap: 8px;
-      background-color: var(--mat-sys-surface-container-lowest);
-    }
-
-    .icon-buttons {
+    .expenses-toolbar {
       display: flex;
       align-items: center;
-    }
+      gap: 8px;
+      min-height: 56px;
+      padding: 0 18px;
 
-    .menu {
-      display: none;
+      .toolbar-title {
+        font-size: 1.05rem;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: var(--mat-sys-on-surface);
+      }
+
+      .spacer {
+        flex: 1 1 auto;
+      }
+
+      .add-expenses-button {
+        display: inline-flex;
+        align-items: center;
+      }
+
+      .icon-buttons {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+
+        .action-icon-btn {
+          color: var(--mat-sys-primary);
+
+          &:hover:not(:disabled) {
+            background-color: color-mix(
+              in srgb,
+              var(--mat-sys-primary) 38%,
+              transparent
+            );
+          }
+        }
+
+        .delete-icon-btn {
+          color: var(--mat-sys-on-surface);
+
+          &:hover:not(:disabled) {
+            color: var(--mat-sys-on-error-container);
+            background-color: var(--mat-sys-error-container);
+          }
+        }
+
+        .back-button {
+          margin-left: 4px;
+        }
+      }
+
+      .menu {
+        display: none;
+      }
+    }
+  }
+
+  .delete-menu-item {
+    &:hover:not([disabled]) {
+      color: var(--mat-sys-on-error-container);
+      background-color: var(--mat-sys-error-container);
+
+      mat-icon {
+        color: var(--mat-sys-on-error-container);
+      }
+    }
+  }
+
+  @media (max-width: 1024px) {
+    .toolbar .expenses-toolbar {
+      gap: 4px;
+      padding: 0 18px;
+
+      .icon-buttons {
+        display: none;
+      }
+
+      .menu {
+        display: inline-flex;
+        align-items: center;
+      }
+    }
+  }
+
+  @media (max-width: 767px) {
+    .toolbar .expenses-toolbar {
+      .add-expenses-button {
+        min-width: 40px;
+        padding: 0 10px;
+        gap: 0;
+
+        mat-icon {
+          margin: 0;
+        }
+
+        .add-label {
+          display: none;
+        }
+      }
     }
   }
 
@@ -317,20 +407,6 @@
   .table-container {
     max-width: 90%;
 
-    .toolbar {
-      mat-toolbar {
-        gap: 0;
-      }
-
-      .icon-buttons {
-        display: none;
-      }
-
-      .menu {
-        display: block;
-      }
-    }
-
     .expenses-table {
       .table-scroll-wrapper {
         mat-table {
@@ -358,17 +434,5 @@
 
   .table-container {
     min-width: 260px;
-
-    .toolbar {
-      .add-expenses-button {
-        mat-icon {
-          margin-right: 0;
-          margin-left: 0;
-        }
-        span {
-          display: none;
-        }
-      }
-    }
   }
 }
