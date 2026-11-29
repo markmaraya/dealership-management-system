@@ -1,5 +1,11 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, AfterViewInit, viewChild } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  AfterViewInit,
+  viewChild,
+  effect,
+} from '@angular/core';
 import {
   UntypedFormControl,
   FormGroupDirective,
@@ -106,6 +112,17 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
       hideRequired: this.hideRequiredControl,
       floatLabel: this.floatLabelControl,
     });
+
+    effect(() => {
+      const sort = this.sort();
+      const paginator = this.paginator();
+      if (this.data && sort) {
+        this.data.sort = sort;
+      }
+      if (this.data && paginator) {
+        this.data.paginator = paginator;
+      }
+    });
   }
 
   ngOnInit(): void {
@@ -135,10 +152,16 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
           (item: Units) => item.status?.toLowerCase() === 'available',
         );
 
-        this.data = new MatTableDataSource<Units>(filteredRes);
-        this.data.paginator = this.paginator();
-        this.data.sort = this.sort();
-        if (this.salesForm.value.searchWord) {
+        const dataSource = new MatTableDataSource<Units>(filteredRes);
+        if (this.sort()) {
+          dataSource.sort = this.sort();
+        }
+        if (this.paginator()) {
+          dataSource.paginator = this.paginator();
+        }
+        this.data = dataSource;
+
+        if (this.salesForm?.value?.searchWord) {
           this.applyFilter(
             this.salesForm.value.searchWord,
             this.salesForm.value.searchBy,
