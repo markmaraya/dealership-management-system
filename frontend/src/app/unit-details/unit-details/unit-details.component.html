@@ -1,47 +1,73 @@
 <div class="example-container">
   <div class="unit-details-card">
-    <mat-card>
+    <mat-card class="details-card">
       <div class="unit-details-container">
         <div class="unit-details">
-          <mat-card-title>Unit Details</mat-card-title>
+          <div class="details-header">
+            <mat-card-title class="details-title">Unit Details</mat-card-title>
+            <span
+              class="status-badge"
+              [class.status-sold]="units().status?.toLowerCase() === 'sold'"
+              [class.status-available]="
+                units().status?.toLowerCase() !== 'sold'
+              "
+            >
+              {{ units().status || "Unknown" }}
+            </span>
+          </div>
 
           <div class="unit-details-grid">
-            <div class="unit-details-grid-col">
-              <div class="mb-16">
-                <span class="text-neutral">Unit Code: </span
-                ><strong>{{ units().unitCode }}</strong>
-              </div>
-              <div class="mb-16">
-                <span class="text-neutral">Make and Model: </span
-                ><strong>{{ units().makeAndModel }}</strong>
-              </div>
-              <div class="mb-16">
-                <span class="text-neutral">Body Type: </span
-                ><strong>{{ units().bodyType }}</strong>
-              </div>
-              <div>
-                <span class="text-neutral">Chasis Code: </span
-                ><strong>{{ units().chasisCode }}</strong>
-              </div>
+            <div class="spec-item">
+              <span class="spec-label">Unit Code</span>
+              <strong class="spec-value mono">{{
+                units().unitCode || "—"
+              }}</strong>
             </div>
 
-            <div class="unit-details-grid-col">
-              <span class="text-neutral">Status: </span
-              ><strong>{{ units().status }}</strong>
+            <div class="spec-item">
+              <span class="spec-label">Body Type</span>
+              <strong class="spec-value">{{ units().bodyType || "—" }}</strong>
+            </div>
+
+            <div class="spec-item spec-item--wide">
+              <span class="spec-label">Make and Model</span>
+              <strong class="spec-value">{{
+                units().makeAndModel || "—"
+              }}</strong>
+            </div>
+
+            <div class="spec-item spec-item--wide">
+              <span class="spec-label">Chassis Code</span>
+              <strong class="spec-value mono">{{
+                units().chasisCode || "—"
+              }}</strong>
             </div>
           </div>
         </div>
 
         <div class="unit-image">
           @if (units().imageFile.imageUrl?.length > 0) {
-            <img
-              [src]="environmentApiUrl + units().imageFile.imageUrl"
+            <button
+              type="button"
+              class="image-preview-btn"
               (click)="openImagePreviewDialog(units().imageFile._id)"
-              alt="{{ units().imageFile.id }}"
-            />
-          }
-          @if (units().imageFile.imageUrl?.length <= 0) {
-            <div class="image-placeholder">No Image</div>
+              matTooltip="Preview full image"
+            >
+              <img
+                class="unit-photo"
+                [src]="environmentApiUrl + units().imageFile.imageUrl"
+                [alt]="units().makeAndModel || units().unitCode || 'Unit photo'"
+              />
+              <span class="preview-hint">
+                <mat-icon>zoom_in</mat-icon>
+                <span>Preview</span>
+              </span>
+            </button>
+          } @else {
+            <div class="image-placeholder">
+              <mat-icon>directions_car</mat-icon>
+              <span>No Image</span>
+            </div>
           }
         </div>
       </div>
