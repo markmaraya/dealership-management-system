@@ -31,6 +31,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatCardModule } from '@angular/material/card';
+import { MatDividerModule } from '@angular/material/divider';
 import { NgxPrintDirective } from 'ngx-print';
 
 @Component({
@@ -56,6 +57,7 @@ import { NgxPrintDirective } from 'ngx-print';
     DatePipe,
     MatDialogModule,
     MatSnackBarModule,
+    MatDividerModule,
   ],
 })
 export class UnitDetailsComponent implements OnInit {
