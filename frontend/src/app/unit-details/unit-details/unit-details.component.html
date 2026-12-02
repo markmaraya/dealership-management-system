@@ -140,6 +140,7 @@
                     ? ['/units/sold-units']
                     : ['/units/available-units']
                 "
+                queryParamsHandling="preserve"
                 [state]="{ status: units().status }"
               >
                 <mat-icon>arrow_back</mat-icon>
@@ -197,6 +198,7 @@
                       ? ['/units/sold-units']
                       : ['/units/available-units']
                   "
+                  queryParamsHandling="preserve"
                   [state]="{ status: units().status }"
                 >
                   <mat-icon matMenuItemIcon>arrow_back</mat-icon>

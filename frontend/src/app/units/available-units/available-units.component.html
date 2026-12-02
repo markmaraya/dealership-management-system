@@ -142,6 +142,7 @@
               mat-row
               *matRowDef="let row; columns: displayedColumns"
               [routerLink]="['/unit-details/', row._id]"
+              queryParamsHandling="preserve"
             ></tr>
             <tr class="mat-row no-data-row" *matNoDataRow>
               <td class="mat-cell" [colSpan]="6">No units found</td>

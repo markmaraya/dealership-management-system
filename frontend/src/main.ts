@@ -6,7 +6,7 @@ import {
   ErrorStateMatcher,
   ShowOnDirtyErrorStateMatcher,
 } from '@angular/material/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { AppComponent } from './app/app.component';
 import { routes } from './app/app.routes';
 import { importProvidersFrom, provideZoneChangeDetection } from '@angular/core';
@@ -14,7 +14,7 @@ import { ClipboardModule } from '@angular/cdk/clipboard';
 
 bootstrapApplication(AppComponent, {
   providers: [
-    provideRouter(routes),
+    provideRouter(routes, withComponentInputBinding()),
     provideHttpClient(withXhr()),
     provideAnimationsAsync(),
     provideZoneChangeDetection({ eventCoalescing: true }),

@@ -5,6 +5,7 @@ import {
   AfterViewInit,
   viewChild,
   effect,
+  input,
 } from '@angular/core';
 import {
   UntypedFormControl,
@@ -12,12 +13,11 @@ import {
   UntypedFormBuilder,
   UntypedFormGroup,
   NgForm,
-  Validators,
   FormsModule,
   ReactiveFormsModule,
 } from '@angular/forms';
 
-import { RouterLink } from '@angular/router';
+import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { io } from 'socket.io-client';
 import { ApiService } from '../../api.service';
 import { Units } from '../../models/units';
@@ -74,6 +74,8 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
 
   readonly paginator = viewChild(MatPaginator);
   readonly sort = viewChild(MatSort);
+  readonly q = input<string>('');
+  readonly by = input<string>('all');
 
   salesForm!: UntypedFormGroup;
   unitsForm!: UntypedFormGroup;
@@ -97,6 +99,8 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
     private api: ApiService,
     private fb: UntypedFormBuilder,
     public dialog: MatDialog,
+    private router: Router,
+    private route: ActivatedRoute,
   ) {
     this.formOptions = fb.group({
       hideRequired: this.hideRequiredControl,
@@ -111,6 +115,22 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
       }
       if (this.data && paginator) {
         this.data.paginator = paginator;
+      }
+    });
+
+    effect(() => {
+      const searchWord = this.q() ?? '';
+      const searchBy = this.by() || 'all';
+
+      if (this.salesForm) {
+        this.salesForm.patchValue(
+          { searchWord, searchBy },
+          { emitEvent: false },
+        );
+      }
+
+      if (this.data) {
+        this.applyFilter(searchWord, searchBy);
       }
     });
   }
@@ -150,11 +170,15 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
         }
         this.data = dataSource;
 
-        if (this.salesForm?.value?.searchWord) {
-          this.applyFilter(
-            this.salesForm.value.searchWord,
-            this.salesForm.value.searchBy,
-          );
+        const searchWord = (
+          this.salesForm?.value?.searchWord ??
+          this.q() ??
+          ''
+        ).trim();
+        const searchBy = this.salesForm?.value?.searchBy || this.by() || 'all';
+
+        if (searchWord) {
+          this.applyFilter(searchWord, searchBy);
         }
 
         this.isLoadingResults = false;
@@ -205,12 +229,23 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
   }
 
   onFormSubmit() {
-    const rawValue = this.salesForm.value.searchWord ?? '';
-    if (!rawValue.trim()) {
+    const rawValue = (this.salesForm.value.searchWord ?? '').trim();
+    const searchBy = this.salesForm.value.searchBy || 'all';
+
+    if (!rawValue) {
       return;
     }
 
-    this.applyFilter(rawValue, this.salesForm.value.searchBy);
+    this.applyFilter(rawValue, searchBy);
+
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: rawValue,
+        by: searchBy === 'all' ? null : searchBy,
+      },
+      queryParamsHandling: 'merge',
+    });
   }
 
   clearSearch() {
@@ -224,5 +259,14 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
     if (this.data) {
       this.data.filter = '';
     }
+
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: {
+        q: null,
+        by: null,
+      },
+      queryParamsHandling: 'merge',
+    });
   }
 }
