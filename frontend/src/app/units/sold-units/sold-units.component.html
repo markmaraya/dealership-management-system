@@ -28,7 +28,6 @@
               placeholder="Input Search Word"
               formControlName="searchWord"
               [errorStateMatcher]="matcher"
-              required
             />
             <mat-error>
               @if (
@@ -48,7 +47,7 @@
               formControlName="searchBy"
               [errorStateMatcher]="matcher"
             >
-              <mat-option>-- None --</mat-option>
+              <mat-option value="all">All</mat-option>
               <mat-option value="unitCode">Unit Code</mat-option>
               <mat-option value="makeAndModel">Make and Model</mat-option>
               <mat-option value="bodyType">Body Type</mat-option>
@@ -67,12 +66,7 @@
         </div>
 
         <div class="form-buttons">
-          <button
-            matMiniFab
-            color="primary"
-            type="submit"
-            [disabled]="!salesForm.valid"
-          >
+          <button matMiniFab color="primary" type="submit">
             <mat-icon>search</mat-icon>
           </button>
           <button matMiniFab (click)="clearSearch()">
@@ -99,7 +93,7 @@
                 Unit Code
               </th>
               <td mat-cell *matCellDef="let row">{{ row.unitCode }}</td>
-            </ng-container>            
+            </ng-container>
             <ng-container matColumnDef="makeAndModel">
               <th mat-header-cell *matHeaderCellDef mat-sort-header>
                 Make and Model

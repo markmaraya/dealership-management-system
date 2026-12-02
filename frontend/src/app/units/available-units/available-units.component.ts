@@ -179,8 +179,8 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
 
   initForm() {
     this.salesForm = this.fb.group({
-      searchWord: [null, Validators.required],
-      searchBy: null,
+      searchWord: [''],
+      searchBy: ['all'],
     });
   }
 
@@ -200,7 +200,7 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
             return data.bodyType.toLowerCase().includes(term);
           case 'chasisCode':
             return data.chasisCode.toLowerCase().includes(term);
-
+          case 'all':
           default:
             return (
               data.unitCode.toLowerCase().includes(term) ||
@@ -216,19 +216,25 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
   }
 
   onFormSubmit() {
-    this.applyFilter(
-      this.salesForm.value.searchWord,
-      this.salesForm.value.searchBy,
-    );
+    const rawValue = this.salesForm.value.searchWord ?? '';
+    if (!rawValue.trim()) {
+      return;
+    }
+
+    this.applyFilter(rawValue, this.salesForm.value.searchBy);
   }
 
   clearSearch() {
-    this.salesForm = new UntypedFormGroup({
-      searchWord: new UntypedFormControl(''),
-      searchBy: new UntypedFormControl(0),
+    this.salesForm.reset({
+      searchWord: '',
+      searchBy: 'all',
     });
-    this.salesForm.reset();
-    this.getUnits();
+    this.salesForm.markAsPristine();
+    this.salesForm.markAsUntouched();
+
+    if (this.data) {
+      this.data.filter = '';
+    }
   }
 
   openMarkAsSoldDialog(id: any, unit: string) {
