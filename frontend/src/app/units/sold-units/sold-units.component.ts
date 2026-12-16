@@ -74,13 +74,26 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
   ],
 })
 export class SoldUnitsComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly fb = inject(UntypedFormBuilder);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
-  socket = io(environment.apiUrl);
+
+  readonly dialog = inject(MatDialog);
+  readonly snackBar = inject(MatSnackBar);
 
   readonly paginator = viewChild(MatPaginator);
   readonly sort = viewChild(MatSort);
   readonly q = input<string>('');
   readonly by = input<string>('all');
+
+  readonly data = signal<MatTableDataSource<Units>>(
+    new MatTableDataSource<Units>([]),
+  );
+  readonly isLoadingResults = signal<boolean>(true);
+
+  socket = io(environment.apiUrl);
 
   salesForm!: UntypedFormGroup;
   unitsForm!: UntypedFormGroup;
@@ -95,19 +108,7 @@ export class SoldUnitsComponent implements OnInit {
     'chasisCode',
   ];
 
-  readonly data = signal<MatTableDataSource<Units>>(
-    new MatTableDataSource<Units>([]),
-  );
-  readonly isLoadingResults = signal<boolean>(true);
-
-  constructor(
-    private api: ApiService,
-    private fb: UntypedFormBuilder,
-    private router: Router,
-    private route: ActivatedRoute,
-    public dialog: MatDialog,
-    public snackBar: MatSnackBar,
-  ) {
+  constructor() {
     effect(() => {
       const dataSource = this.data();
       const sort = this.sort();
