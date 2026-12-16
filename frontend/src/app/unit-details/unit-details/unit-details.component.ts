@@ -1,10 +1,19 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, signal, computed } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { io } from 'socket.io-client';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 import { Clipboard } from '@angular/cdk/clipboard';
-import { DatePipe, CommonModule, DecimalPipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { ApiService } from '../../api.service';
 import { Units } from '../../models/units';
 import { Gallery } from '../../models/gallery';
@@ -33,8 +42,8 @@ import { NgxPrintDirective } from 'ngx-print';
   selector: 'app-unit-details',
   templateUrl: './unit-details.component.html',
   styleUrls: ['./unit-details.component.scss'],
+  providers: [DatePipe],
   imports: [
-    CommonModule,
     MatCardModule,
     MatProgressSpinnerModule,
     MatToolbarModule,
@@ -55,9 +64,20 @@ import { NgxPrintDirective } from 'ngx-print';
   ],
 })
 export class UnitDetailsComponent implements OnInit {
+  private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
+  private readonly clipboard = inject(Clipboard);
+  private readonly datePipe = inject(DatePipe);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly dialog = inject(MatDialog);
+  readonly snackBar = inject(MatSnackBar);
+
+  readonly id = input<string>('');
+  readonly imgId = input<string | undefined>(undefined);
+
   socket = io(environment.apiUrl);
 
-  _id: any;
   gallery: Gallery = { id: '', imageUrl: '', uploaded: null, unitCode: '' };
   displayedColumns: string[] = [
     'amount',
@@ -93,26 +113,30 @@ export class UnitDetailsComponent implements OnInit {
     ),
   );
 
-  constructor(
-    private route: ActivatedRoute,
-    private api: ApiService,
-    private router: Router,
-    public dialog: MatDialog,
-    private clipboard: Clipboard,
-    private datePipe: DatePipe,
-    public snackBar: MatSnackBar,
-  ) {}
+  constructor() {
+    effect(() => {
+      const unitId = this.id();
+      const imageId = this.imgId();
+
+      if (unitId) {
+        this.getUnitsDetails(unitId, imageId);
+      }
+    });
+  }
 
   ngOnInit(): void {
-    this._id = this.route.snapshot.params.id;
+    const handleUpdateData = () => {
+      const unitId = this.id();
+      if (unitId) {
+        this.getUnitsDetails(unitId, this.imgId());
+      }
+    };
 
-    this.route.queryParams.subscribe((params) => {
-      const imgId = params['imgId'];
-      this.getUnitsDetails(this._id, imgId);
-    });
+    this.socket.on('update-data', handleUpdateData);
 
-    this.socket.on('update-data', (data: any) => {
-      this.getUnitsDetails(this._id);
+    this.destroyRef.onDestroy(() => {
+      this.socket.off('update-data', handleUpdateData);
+      this.socket.disconnect();
     });
   }
 
@@ -124,16 +148,19 @@ export class UnitDetailsComponent implements OnInit {
         this.getExpenses(id);
       },
       error: (err) => {
-        console.log(err);
+        console.error(err);
         this.isLoadingResults.set(false);
+        this.snackBar.open('Failed to load unit details', 'Close', {
+          duration: 3000,
+        });
       },
     });
   }
 
   deleteUnits(id: any) {
     this.isLoadingResults.set(true);
-    this.api.deleteUnits(id).subscribe(
-      (res) => {
+    this.api.deleteUnits(id).subscribe({
+      next: (res) => {
         this.isLoadingResults.set(false);
         this.snackBar.open(
           `Unit ${res.unitCode} removed successfully`,
@@ -144,14 +171,15 @@ export class UnitDetailsComponent implements OnInit {
           res.status?.toLocaleLowerCase() === 'sold'
             ? ['/units/sold-units']
             : ['/units/available-units'],
+          { queryParamsHandling: 'preserve' },
         );
       },
-      (err) => {
-        console.log(err);
+      error: (err) => {
+        console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Error removing unit', 'Close', { duration: 3000 });
       },
-    );
+    });
   }
 
   getExpenses(id: string) {
@@ -164,7 +192,7 @@ export class UnitDetailsComponent implements OnInit {
         this.isLoadingResults.set(false);
       },
       error: (err) => {
-        console.log(err);
+        console.error(err);
         this.units.update((current) => ({
           ...current,
           expenses: [],
@@ -234,37 +262,43 @@ export class UnitDetailsComponent implements OnInit {
 
   deleteExpenses(id: any) {
     this.isLoadingResults.set(true);
-    this.api.deleteExpenses(id).subscribe(
-      (res) => {
+    this.api.deleteExpenses(id).subscribe({
+      next: (res) => {
         this.isLoadingResults.set(false);
-        this.socket.emit('updatedata', res);
+        this.socket.emit('update-data', res);
         this.snackBar.open('Expenses removed successfully', 'Close', {
           duration: 5000,
         });
-        this.router
-          .navigateByUrl('/', { skipLocationChange: true })
-          .then(() => {
-            this.router.navigate(['/unit-details', this._id]);
-          });
+        const unitId = this.id();
+        if (unitId) {
+          this.getExpenses(unitId);
+        }
       },
-      (err) => {
-        console.log(err);
+      error: (err) => {
+        console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Error removing expenses', 'Close', {
           duration: 3000,
         });
       },
-    );
+    });
   }
 
   copyToClipboard(
-    amount: string,
+    amount: string | number,
     description: string,
     encodedBy: string,
     dateEncoded: string,
   ) {
+    const formattedAmount = String(amount ?? '').toUpperCase();
+    const formattedDescription = String(description ?? '').toUpperCase();
+    const formattedEncodedBy = String(encodedBy ?? '').toUpperCase();
+    const formattedDate = dateEncoded
+      ? (this.datePipe.transform(dateEncoded, 'MMM d, y, h:mm:ss a') ?? '')
+      : '';
+
     this.clipboard.copy(
-      `${amount.toUpperCase()} ${description.toUpperCase()} ${encodedBy.toUpperCase()} ${this.datePipe.transform(dateEncoded, 'MMM d, y, h:mm:ss a')}`,
+      `${formattedAmount} ${formattedDescription} ${formattedEncodedBy} ${formattedDate}`.trim(),
     );
   }
 }

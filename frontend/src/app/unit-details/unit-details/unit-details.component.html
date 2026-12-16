@@ -52,16 +52,16 @@
         </div>
 
         <div class="unit-image">
-          @if (units().imageFile.imageUrl?.length > 0) {
+          @if ((units().imageFile?.imageUrl?.length ?? 0) > 0) {
             <button
               type="button"
               class="image-preview-btn"
-              (click)="openImagePreviewDialog(units().imageFile._id)"
+              (click)="openImagePreviewDialog(units().imageFile?._id)"
               matTooltip="Preview full image"
             >
               <img
                 class="unit-photo"
-                [src]="environmentApiUrl + units().imageFile.imageUrl"
+                [src]="environmentApiUrl + units().imageFile?.imageUrl"
                 [alt]="units().makeAndModel || units().unitCode || 'Unit photo'"
               />
               <span class="preview-hint">
@@ -91,7 +91,7 @@
               type="button"
               class="add-expenses-button"
               matButton="filled"
-              (click)="openAddExpensesDialog(_id, units().unitCode)"
+              (click)="openAddExpensesDialog(id(), units().unitCode)"
             >
               <mat-icon>add</mat-icon>
               <span class="add-label">Add Expenses</span>
@@ -115,7 +115,7 @@
                 type="button"
                 matIconButton
                 class="action-icon-btn"
-                (click)="openEditUnitDialog(_id)"
+                (click)="openEditUnitDialog(id())"
                 matTooltip="Edit Unit"
               >
                 <mat-icon>edit</mat-icon>
@@ -125,7 +125,7 @@
                 type="button"
                 matIconButton
                 class="action-icon-btn delete-icon-btn"
-                (click)="openDeleteUnitDialog(_id)"
+                (click)="openDeleteUnitDialog(id())"
                 matTooltip="Delete Unit"
               >
                 <mat-icon>delete</mat-icon>
@@ -174,7 +174,7 @@
                 <button
                   type="button"
                   mat-menu-item
-                  (click)="openEditUnitDialog(_id)"
+                  (click)="openEditUnitDialog(id())"
                 >
                   <mat-icon matMenuItemIcon>edit</mat-icon>
                   <span>Edit Unit</span>
@@ -184,7 +184,7 @@
                   type="button"
                   mat-menu-item
                   class="delete-menu-item"
-                  (click)="openDeleteUnitDialog(_id)"
+                  (click)="openDeleteUnitDialog(id())"
                 >
                   <mat-icon matMenuItemIcon>delete</mat-icon>
                   <span>Delete Unit</span>
@@ -213,7 +213,7 @@
           <div class="table-scroll-wrapper">
             <mat-table
               mat-table
-              [dataSource]="units().expenses"
+              [dataSource]="units().expenses ?? []"
               class="example-table"
               matSort
               matSortActive="dateEncoded"
@@ -256,7 +256,7 @@
                   >Date Encoded</mat-header-cell
                 >
                 <mat-cell *matCellDef="let row">{{
-                  row.dateEncoded | date: "medium"
+                  row.dateEncoded ? (row.dateEncoded | date: "medium") : "—"
                 }}</mat-cell>
                 <mat-footer-cell *matFooterCellDef></mat-footer-cell>
               </ng-container>
@@ -265,6 +265,7 @@
                 <mat-header-cell *matHeaderCellDef>Actions</mat-header-cell>
                 <mat-cell *matCellDef="let row">
                   <button
+                    type="button"
                     matIconButton
                     class="primary-icon-btn"
                     matTooltip="Copy"
@@ -281,15 +282,17 @@
                     <mat-icon>file_copy</mat-icon>
                   </button>
                   <button
+                    type="button"
                     matIconButton
                     class="primary-icon-btn"
                     matTooltip="Edit"
                     matTooltipPosition="above"
-                    (click)="openEditExpensesDialog(_id, row._id)"
+                    (click)="openEditExpensesDialog(id(), row._id)"
                   >
                     <mat-icon>edit</mat-icon>
                   </button>
                   <button
+                    type="button"
                     matIconButton
                     matTooltip="Delete"
                     matTooltipPosition="above"
