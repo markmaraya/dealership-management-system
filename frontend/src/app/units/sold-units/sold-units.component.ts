@@ -156,8 +156,10 @@ export class SoldUnitsComponent implements OnInit {
   }
 
   getUnits() {
-    this.api.getUnits().subscribe(
-      (res: any) => {
+    this.isLoadingResults.set(true);
+
+    this.api.getUnits().subscribe({
+      next: (res: any) => {
         const filteredRes: Units[] = res.filter(
           (item: Units) => item.status?.toLowerCase() === 'sold',
         );
@@ -178,14 +180,14 @@ export class SoldUnitsComponent implements OnInit {
 
         this.isLoadingResults.set(false);
       },
-      (err) => {
-        console.log(err);
+      error: (err) => {
+        console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Failed to load available units', 'Close', {
           duration: 3000,
         });
       },
-    );
+    });
   }
 
   initForm() {

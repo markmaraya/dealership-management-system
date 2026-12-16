@@ -164,8 +164,8 @@ export class AvailableUnitsComponent implements OnInit {
   getUnits() {
     this.isLoadingResults.set(true);
 
-    this.api.getUnits().subscribe(
-      (res: any) => {
+    this.api.getUnits().subscribe({
+      next: (res: any) => {
         const filteredRes: Units[] = res.filter(
           (item: Units) => item.status?.toLowerCase() === 'available',
         );
@@ -186,14 +186,14 @@ export class AvailableUnitsComponent implements OnInit {
 
         this.isLoadingResults.set(false);
       },
-      (err) => {
-        console.log(err);
+      error: (err) => {
+        console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Failed to load available units', 'Close', {
           duration: 3000,
         });
       },
-    );
+    });
   }
 
   initForm() {
@@ -305,39 +305,48 @@ export class AvailableUnitsComponent implements OnInit {
   }
 
   private setStatusToSold(id: string): void {
-    this.api.getUnitsById(id).subscribe((result: any) => {
-      const status = 'Sold';
-      this.isLoadingResults.set(false);
-      this.unitsForm = this.fb.group({
-        unitCode: result.unitCode,
-        makeAndModel: result.makeAndModel,
-        bodyType: result.bodyType,
-        chasisCode: result.chasisCode,
-        status: status,
-        expenses: result.expenses,
-        imageFile: result.imageFile,
-      });
+    this.isLoadingResults.set(true);
 
-      this.api.updateUnits(id, this.unitsForm.value).subscribe(
-        (res: any) => {
-          this.isLoadingResults.set(false);
-          this.socket.emit('update-data', res);
-          this.snackBar.open(
-            `Unit ${result.unitCode} marked as sold successfully`,
-            'Close',
-            { duration: 5000 },
-          );
-          this.getUnits();
-          this.router.navigate(['/']);
-        },
-        (err: any) => {
-          console.log(err);
-          this.isLoadingResults.set(false);
-          this.snackBar.open('Error marking unit as sold', 'Close', {
-            duration: 3000,
-          });
-        },
-      );
+    this.api.getUnitsById(id).subscribe({
+      next: (result: any) => {
+        const updatedUnit: Units = {
+          id: result.id ?? result._id ?? id,
+          unitCode: result.unitCode ?? '',
+          makeAndModel: result.makeAndModel ?? '',
+          bodyType: result.bodyType ?? '',
+          chasisCode: result.chasisCode ?? '',
+          status: 'Sold',
+          expenses: result.expenses ?? [],
+          imageFile: result.imageFile,
+        };
+
+        this.api.updateUnits(id, updatedUnit).subscribe({
+          next: (res: any) => {
+            this.isLoadingResults.set(false);
+            this.socket.emit('update-data', res);
+            this.snackBar.open(
+              `Unit ${result.unitCode} marked as sold successfully`,
+              'Close',
+              { duration: 5000 },
+            );
+            this.getUnits();
+          },
+          error: (err: any) => {
+            console.error(err);
+            this.isLoadingResults.set(false);
+            this.snackBar.open('Error marking unit as sold', 'Close', {
+              duration: 3000,
+            });
+          },
+        });
+      },
+      error: (err: any) => {
+        console.error(err);
+        this.isLoadingResults.set(false);
+        this.snackBar.open('Failed to load unit details', 'Close', {
+          duration: 3000,
+        });
+      },
     });
   }
 }
