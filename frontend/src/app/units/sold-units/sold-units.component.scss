@@ -87,14 +87,14 @@
 .table-container {
   margin: 0 auto;
   max-width: 77%;
-  border: solid 1px #eeeeee;
+  border: 1px solid var(--mat-sys-outline-variant);
   border-radius: 0.6em;
   background-color: var(--mat-sys-surface-container-low);
 
   .table-wrapper {
     height: calc(100vh - 310px);
     margin: 0 1em 1em;
-    border: solid 1px #e0e0e0;
+    border: 1px solid var(--mat-sys-outline-variant);
     border-radius: 0.6em;
     overflow: hidden;
 
