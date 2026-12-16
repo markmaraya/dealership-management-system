@@ -1,10 +1,8 @@
 <div class="example-container">
   <div class="home-header">
-    @if (isLoadingResults) {
+    @if (isLoadingResults()) {
       <div class="example-loading-shade">
-        @if (isLoadingResults) {
-          <mat-spinner></mat-spinner>
-        }
+        <mat-spinner></mat-spinner>
       </div>
     }
     <div class="section-label bg-primary text-light">Available Units</div>
@@ -29,14 +27,6 @@
               formControlName="searchWord"
               [errorStateMatcher]="matcher"
             />
-            <mat-error>
-              @if (
-                !salesForm.get("searchWord")?.valid &&
-                salesForm.get("searchWord")?.touched
-              ) {
-                <span>Please enter Search Word</span>
-              }
-            </mat-error>
           </mat-form-field>
           <mat-form-field
             appearance="outline"
@@ -53,14 +43,6 @@
               <mat-option value="bodyType">Body Type</mat-option>
               <mat-option value="chasisCode">Chasis Code</mat-option>
             </mat-select>
-            <mat-error>
-              @if (
-                !salesForm.get("searchBy")?.valid &&
-                salesForm.get("searchBy")?.touched
-              ) {
-                <span>Please enter Search By</span>
-              }
-            </mat-error>
             <mat-label>Search By</mat-label>
           </mat-form-field>
         </div>
@@ -69,24 +51,29 @@
           <button matMiniFab color="primary" type="submit">
             <mat-icon>search</mat-icon>
           </button>
-          <button matMiniFab (click)="clearSearch()">
+          <button type="button" matMiniFab (click)="clearSearch()">
             <mat-icon>clear</mat-icon>
           </button>
         </div>
       </form>
       <div class="buttons-wrapper">
-        <a matButton="filled" color="primary" (click)="addNewUnit()">
+        <button
+          type="button"
+          matButton="filled"
+          color="primary"
+          (click)="addNewUnit()"
+        >
           <mat-icon>add</mat-icon> Add New Unit
-        </a>
+        </button>
       </div>
     </div>
 
     <div class="table-wrapper">
       <div class="table-scroll-wrapper">
-        @if (data) {
+        @if (data()) {
           <table
             mat-table
-            [dataSource]="data"
+            [dataSource]="data()"
             class="example-table"
             matSort
             matSortActive="unitCode"
@@ -145,7 +132,9 @@
               queryParamsHandling="preserve"
             ></tr>
             <tr class="mat-row no-data-row" *matNoDataRow>
-              <td class="mat-cell" [colSpan]="6">No units found</td>
+              <td class="mat-cell" [colSpan]="displayedColumns.length">
+                No units found
+              </td>
             </tr>
           </table>
         }

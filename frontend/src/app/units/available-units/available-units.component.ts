@@ -1,11 +1,13 @@
 import { environment } from '../../../environments/environment';
 import {
   Component,
+  DestroyRef,
   OnInit,
-  AfterViewInit,
   viewChild,
   effect,
   input,
+  inject,
+  signal,
 } from '@angular/core';
 import {
   UntypedFormControl,
@@ -75,7 +77,8 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
     MatSnackBarModule,
   ],
 })
-export class AvailableUnitsComponent implements OnInit, AfterViewInit {
+export class AvailableUnitsComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   socket = io(environment.apiUrl);
 
   readonly paginator = viewChild(MatPaginator);
@@ -86,6 +89,9 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
   salesForm!: UntypedFormGroup;
   unitsForm!: UntypedFormGroup;
   matcher = new MyErrorStateMatcher();
+  hideRequiredControl = new UntypedFormControl(false);
+  floatLabelControl = new UntypedFormControl('auto');
+
   displayedColumns: string[] = [
     'unitCode',
     'makeAndModel',
@@ -93,14 +99,11 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
     'chasisCode',
     'actions',
   ];
-  data: any;
-  isLoadingResults: boolean = true;
-  searchWord: any;
-  searchBy: any;
-  formOptions: UntypedFormGroup;
-  hideRequiredControl = new UntypedFormControl(false);
-  floatLabelControl = new UntypedFormControl('auto');
-  environmentApiUrl = environment.apiUrl;
+
+  readonly data = signal<MatTableDataSource<Units>>(
+    new MatTableDataSource<Units>([]),
+  );
+  readonly isLoadingResults = signal<boolean>(true);
 
   constructor(
     private api: ApiService,
@@ -111,19 +114,16 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
     public dialog: MatDialog,
     public snackBar: MatSnackBar,
   ) {
-    this.formOptions = fb.group({
-      hideRequired: this.hideRequiredControl,
-      floatLabel: this.floatLabelControl,
-    });
-
     effect(() => {
+      const dataSource = this.data();
       const sort = this.sort();
       const paginator = this.paginator();
-      if (this.data && sort) {
-        this.data.sort = sort;
+
+      if (dataSource && sort) {
+        dataSource.sort = sort;
       }
-      if (this.data && paginator) {
-        this.data.paginator = paginator;
+      if (dataSource && paginator) {
+        dataSource.paginator = paginator;
       }
     });
 
@@ -138,33 +138,31 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
         );
       }
 
-      if (this.data) {
+      if (this.data()) {
         this.applyFilter(searchWord, searchBy);
       }
     });
   }
 
   ngOnInit(): void {
+    this.initForm();
     this.getUnits();
 
-    this.socket.on('update-data', (data: any) => {
+    const handleUpdateData = () => {
       this.getUnits();
+    };
+
+    this.socket.on('update-data', handleUpdateData);
+
+    this.destroyRef.onDestroy(() => {
+      this.socket.off('update-data', handleUpdateData);
+      this.socket.disconnect();
     });
-
-    this.initForm();
-  }
-
-  ngAfterViewInit(): void {
-    // Bind paginator and sort after the view is fully rendered
-    const paginator = this.paginator();
-    const sort = this.sort();
-    if (this.data && paginator && sort) {
-      this.data.paginator = paginator;
-      this.data.sort = sort;
-    }
   }
 
   getUnits() {
+    this.isLoadingResults.set(true);
+
     this.api.getUnits().subscribe(
       (res: any) => {
         const filteredRes: Units[] = res.filter(
@@ -172,13 +170,7 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
         );
 
         const dataSource = new MatTableDataSource<Units>(filteredRes);
-        if (this.sort()) {
-          dataSource.sort = this.sort();
-        }
-        if (this.paginator()) {
-          dataSource.paginator = this.paginator();
-        }
-        this.data = dataSource;
+        this.data.set(dataSource);
 
         const searchWord = (
           this.salesForm?.value?.searchWord ??
@@ -191,11 +183,14 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
           this.applyFilter(searchWord, searchBy);
         }
 
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
       },
       (err) => {
         console.log(err);
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
+        this.snackBar.open('Failed to load available units', 'Close', {
+          duration: 3000,
+        });
       },
     );
   }
@@ -207,35 +202,44 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
     });
   }
 
-  applyFilter(filterValue: string, searchBy?: any) {
-    filterValue = (filterValue || '').trim().toLowerCase();
+  applyFilter(filterValue: string, searchBy?: string) {
+    const dataSource = this.data();
+    if (!dataSource) {
+      return;
+    }
 
-    this.data.filterPredicate = (data: any, filter: string) => {
-      const searchTerms = filter.split(/\s+/);
+    const normalizedFilter = (filterValue || '').trim().toLowerCase();
+
+    dataSource.filterPredicate = (unit: Units, filter: string) => {
+      const searchTerms = filter.split(/\s+/).filter(Boolean);
+      const unitCode = (unit.unitCode ?? '').toLowerCase();
+      const makeAndModel = (unit.makeAndModel ?? '').toLowerCase();
+      const bodyType = (unit.bodyType ?? '').toLowerCase();
+      const chasisCode = (unit.chasisCode ?? '').toLowerCase();
 
       return searchTerms.every((term) => {
         switch (searchBy) {
           case 'unitCode':
-            return data.unitCode.toLowerCase().includes(term);
+            return unitCode.includes(term);
           case 'makeAndModel':
-            return data.makeAndModel.toLowerCase().includes(term);
+            return makeAndModel.includes(term);
           case 'bodyType':
-            return data.bodyType.toLowerCase().includes(term);
+            return bodyType.includes(term);
           case 'chasisCode':
-            return data.chasisCode.toLowerCase().includes(term);
+            return chasisCode.includes(term);
           case 'all':
           default:
             return (
-              data.unitCode.toLowerCase().includes(term) ||
-              data.makeAndModel.toLowerCase().includes(term) ||
-              data.bodyType.toLowerCase().includes(term) ||
-              data.chasisCode.toLowerCase().includes(term)
+              unitCode.includes(term) ||
+              makeAndModel.includes(term) ||
+              bodyType.includes(term) ||
+              chasisCode.includes(term)
             );
         }
       });
     };
 
-    this.data.filter = filterValue;
+    dataSource.filter = normalizedFilter;
   }
 
   onFormSubmit() {
@@ -266,8 +270,9 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
     this.salesForm.markAsPristine();
     this.salesForm.markAsUntouched();
 
-    if (this.data) {
-      this.data.filter = '';
+    const dataSource = this.data();
+    if (dataSource) {
+      dataSource.filter = '';
     }
 
     this.router.navigate([], {
@@ -301,7 +306,7 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
   private setStatusToSold(id: string): void {
     this.api.getUnitsById(id).subscribe((result: any) => {
       const status = 'Sold';
-      this.isLoadingResults = false;
+      this.isLoadingResults.set(false);
       this.unitsForm = this.fb.group({
         unitCode: result.unitCode,
         makeAndModel: result.makeAndModel,
@@ -314,8 +319,8 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
 
       this.api.updateUnits(id, this.unitsForm.value).subscribe(
         (res: any) => {
-          this.isLoadingResults = false;
-          this.socket.emit('updatedata', res);
+          this.isLoadingResults.set(false);
+          this.socket.emit('update-data', res);
           this.snackBar.open(
             `Unit ${result.unitCode} marked as sold successfully`,
             'Close',
@@ -326,7 +331,7 @@ export class AvailableUnitsComponent implements OnInit, AfterViewInit {
         },
         (err: any) => {
           console.log(err);
-          this.isLoadingResults = false;
+          this.isLoadingResults.set(false);
           this.snackBar.open('Error marking unit as sold', 'Close', {
             duration: 3000,
           });

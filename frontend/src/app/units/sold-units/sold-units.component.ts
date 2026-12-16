@@ -1,11 +1,13 @@
 import { environment } from '../../../environments/environment';
 import {
   Component,
+  DestroyRef,
   OnInit,
-  AfterViewInit,
   viewChild,
   effect,
   input,
+  inject,
+  signal,
 } from '@angular/core';
 import {
   UntypedFormControl,
@@ -16,15 +18,16 @@ import {
   FormsModule,
   ReactiveFormsModule,
 } from '@angular/forms';
-
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
 import { io } from 'socket.io-client';
 import { ApiService } from '../../api.service';
 import { Units } from '../../models/units';
+
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ErrorStateMatcher, MatOptionModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
@@ -67,9 +70,11 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
     RouterLink,
     MatPaginatorModule,
     MatDialogModule,
+    MatSnackBarModule,
   ],
 })
-export class SoldUnitsComponent implements OnInit, AfterViewInit {
+export class SoldUnitsComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
   socket = io(environment.apiUrl);
 
   readonly paginator = viewChild(MatPaginator);
@@ -80,41 +85,39 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
   salesForm!: UntypedFormGroup;
   unitsForm!: UntypedFormGroup;
   matcher = new MyErrorStateMatcher();
+  hideRequiredControl = new UntypedFormControl(false);
+  floatLabelControl = new UntypedFormControl('auto');
+
   displayedColumns: string[] = [
     'unitCode',
     'makeAndModel',
     'bodyType',
     'chasisCode',
   ];
-  data: any;
-  isLoadingResults: boolean = true;
-  searchWord: any;
-  searchBy: any;
-  formOptions: UntypedFormGroup;
-  hideRequiredControl = new UntypedFormControl(false);
-  floatLabelControl = new UntypedFormControl('auto');
-  environmentApiUrl = environment.apiUrl;
+
+  readonly data = signal<MatTableDataSource<Units>>(
+    new MatTableDataSource<Units>([]),
+  );
+  readonly isLoadingResults = signal<boolean>(true);
 
   constructor(
     private api: ApiService,
     private fb: UntypedFormBuilder,
-    public dialog: MatDialog,
     private router: Router,
     private route: ActivatedRoute,
+    public dialog: MatDialog,
+    public snackBar: MatSnackBar,
   ) {
-    this.formOptions = fb.group({
-      hideRequired: this.hideRequiredControl,
-      floatLabel: this.floatLabelControl,
-    });
-
     effect(() => {
+      const dataSource = this.data();
       const sort = this.sort();
       const paginator = this.paginator();
-      if (this.data && sort) {
-        this.data.sort = sort;
+
+      if (dataSource && sort) {
+        dataSource.sort = sort;
       }
-      if (this.data && paginator) {
-        this.data.paginator = paginator;
+      if (dataSource && paginator) {
+        dataSource.paginator = paginator;
       }
     });
 
@@ -129,29 +132,26 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
         );
       }
 
-      if (this.data) {
+      if (this.data()) {
         this.applyFilter(searchWord, searchBy);
       }
     });
   }
 
   ngOnInit(): void {
+    this.initForm();
     this.getUnits();
 
-    this.socket.on('update-data', (data: any) => {
+    const handleUpdateData = () => {
       this.getUnits();
+    };
+
+    this.socket.on('update-data', handleUpdateData);
+
+    this.destroyRef.onDestroy(() => {
+      this.socket.off('update-data', handleUpdateData);
+      this.socket.disconnect();
     });
-
-    this.initForm();
-  }
-
-  ngAfterViewInit(): void {
-    const paginator = this.paginator();
-    const sort = this.sort();
-    if (this.data && paginator && sort) {
-      this.data.paginator = paginator;
-      this.data.sort = sort;
-    }
   }
 
   getUnits() {
@@ -162,13 +162,7 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
         );
 
         const dataSource = new MatTableDataSource<Units>(filteredRes);
-        if (this.sort()) {
-          dataSource.sort = this.sort();
-        }
-        if (this.paginator()) {
-          dataSource.paginator = this.paginator();
-        }
-        this.data = dataSource;
+        this.data.set(dataSource);
 
         const searchWord = (
           this.salesForm?.value?.searchWord ??
@@ -181,11 +175,14 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
           this.applyFilter(searchWord, searchBy);
         }
 
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
       },
       (err) => {
         console.log(err);
-        this.isLoadingResults = false;
+        this.isLoadingResults.set(false);
+        this.snackBar.open('Failed to load available units', 'Close', {
+          duration: 3000,
+        });
       },
     );
   }
@@ -198,34 +195,43 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
   }
 
   applyFilter(filterValue: string, searchBy?: any) {
-    filterValue = (filterValue || '').trim().toLowerCase();
+    const dataSource = this.data();
+    if (!dataSource) {
+      return;
+    }
 
-    this.data.filterPredicate = (data: any, filter: string) => {
-      const searchTerms = filter.split(/\s+/);
+    const normalizedFilter = (filterValue || '').trim().toLowerCase();
+
+    dataSource.filterPredicate = (unit: Units, filter: string) => {
+      const searchTerms = filter.split(/\s+/).filter(Boolean);
+      const unitCode = (unit.unitCode ?? '').toLowerCase();
+      const makeAndModel = (unit.makeAndModel ?? '').toLowerCase();
+      const bodyType = (unit.bodyType ?? '').toLowerCase();
+      const chasisCode = (unit.chasisCode ?? '').toLowerCase();
 
       return searchTerms.every((term) => {
         switch (searchBy) {
           case 'unitCode':
-            return data.unitCode.toLowerCase().includes(term);
+            return unitCode.includes(term);
           case 'makeAndModel':
-            return data.makeAndModel.toLowerCase().includes(term);
+            return makeAndModel.includes(term);
           case 'bodyType':
-            return data.bodyType.toLowerCase().includes(term);
+            return bodyType.includes(term);
           case 'chasisCode':
-            return data.chasisCode.toLowerCase().includes(term);
+            return chasisCode.includes(term);
           case 'all':
           default:
             return (
-              data.unitCode.toLowerCase().includes(term) ||
-              data.makeAndModel.toLowerCase().includes(term) ||
-              data.bodyType.toLowerCase().includes(term) ||
-              data.chasisCode.toLowerCase().includes(term)
+              unitCode.includes(term) ||
+              makeAndModel.includes(term) ||
+              bodyType.includes(term) ||
+              chasisCode.includes(term)
             );
         }
       });
     };
 
-    this.data.filter = filterValue;
+    dataSource.filter = normalizedFilter;
   }
 
   onFormSubmit() {
@@ -256,8 +262,9 @@ export class SoldUnitsComponent implements OnInit, AfterViewInit {
     this.salesForm.markAsPristine();
     this.salesForm.markAsUntouched();
 
-    if (this.data) {
-      this.data.filter = '';
+    const dataSource = this.data();
+    if (dataSource) {
+      dataSource.filter = '';
     }
 
     this.router.navigate([], {
