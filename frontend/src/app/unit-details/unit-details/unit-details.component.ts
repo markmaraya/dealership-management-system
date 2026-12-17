@@ -203,11 +203,20 @@ export class UnitDetailsComponent implements OnInit {
   }
 
   openAddExpensesDialog(id: any, unitCode: string) {
-    this.dialog.open(AddExpensesComponent, {
+    const dialogRef = this.dialog.open(AddExpensesComponent, {
       data: {
         _id: id,
         unitCode: unitCode,
       },
+    });
+
+    dialogRef.afterClosed().subscribe((added) => {
+      if (added) {
+        const unitId = String(id ?? this.id() ?? '');
+        if (unitId) {
+          this.getExpenses(unitId);
+        }
+      }
     });
   }
 
