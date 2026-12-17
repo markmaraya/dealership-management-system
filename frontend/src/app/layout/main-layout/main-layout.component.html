@@ -9,7 +9,7 @@
         <img class="logo" [src]="logoPath" [alt]="title + ' Logo'" />
       } @else {
         <div class="logo-placeholder">
-          {{ title.charAt(0) }}
+          {{ title?.charAt(0) || "?" }}
         </div>
       }
     </div>
@@ -20,16 +20,18 @@
         routerLinkActive="active"
         matTooltip="Available Units"
         matTooltipPosition="right"
-        ><mat-icon>local_shipping</mat-icon></a
       >
+        <mat-icon>local_shipping</mat-icon>
+      </a>
       <a
         mat-list-item
         routerLink="/units/sold-units"
         routerLinkActive="active"
         matTooltip="Sold Units"
         matTooltipPosition="right"
-        ><mat-icon class="flip-horizontal">local_shipping</mat-icon></a
       >
+        <mat-icon class="flip-horizontal">local_shipping</mat-icon>
+      </a>
     </mat-nav-list>
   </mat-sidenav>
 
@@ -39,7 +41,7 @@
         <img class="logo" [src]="logoPath" [alt]="title + ' Logo'" />
       } @else {
         <div class="logo-placeholder">
-          {{ title.charAt(0) }}
+          {{ title?.charAt(0) || "?" }}
         </div>
       }
       <span class="text-dark">{{ title }}</span>
@@ -51,23 +53,27 @@
         mat-list-item
         routerLink="/units/available-units"
         routerLinkActive="active"
-        ><mat-icon>local_shipping</mat-icon><span>Available Units</span></a
       >
+        <mat-icon>local_shipping</mat-icon>
+        <span>Available Units</span>
+      </a>
       <a
         class="nav-item"
         mat-list-item
         routerLink="/units/sold-units"
         routerLinkActive="active"
-        ><mat-icon class="flip-horizontal">local_shipping</mat-icon
-        ><span class="nav-text">Sold Units</span></a
       >
+        <mat-icon class="flip-horizontal">local_shipping</mat-icon>
+        <span class="nav-text">Sold Units</span>
+      </a>
     </mat-nav-list>
   </mat-sidenav>
 
   <mat-sidenav-content>
-    <div class="app-content" [ngClass]="{ 'sidenav-closed': !sidenav.opened }">
+    <div class="app-content" [class.sidenav-closed]="!sidenav.opened">
       <div class="header-row">
         <button
+          type="button"
           mat-icon-button
           (click)="sidenav.toggle()"
           [matTooltip]="sidenav.opened ? 'Shrink Menu' : 'Expand Menu'"
