@@ -13,14 +13,9 @@
           [errorStateMatcher]="matcher"
         />
         <span matTextPrefix>₱&nbsp;</span>
-        <mat-error>
-          @if (
-            !salesForm.get("amount")?.valid && salesForm.get("amount")?.touched
-          ) {
-            <span>Please enter Amount</span>
-          }
-        </mat-error>
+        <mat-error>Please enter Amount</mat-error>
       </mat-form-field>
+
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Description</mat-label>
         <input
@@ -28,15 +23,9 @@
           formControlName="description"
           [errorStateMatcher]="matcher"
         />
-        <mat-error>
-          @if (
-            !salesForm.get("description")?.valid &&
-            salesForm.get("description")?.touched
-          ) {
-            <span>Please enter Description</span>
-          }
-        </mat-error>
+        <mat-error>Please enter Description</mat-error>
       </mat-form-field>
+
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Encoded By</mat-label>
         <input
@@ -44,21 +33,15 @@
           formControlName="encodedBy"
           [errorStateMatcher]="matcher"
         />
-        <mat-error>
-          @if (
-            !salesForm.get("encodedBy")?.valid &&
-            salesForm.get("encodedBy")?.touched
-          ) {
-            <span>Please enter Encoded By</span>
-          }
-        </mat-error>
+        <mat-error>Please enter Encoded By</mat-error>
       </mat-form-field>
     </mat-dialog-content>
+
     <mat-dialog-actions>
-      <button mat-button mat-dialog-close>Back</button>
+      <button type="button" mat-button mat-dialog-close>Back</button>
       <button
         type="submit"
-        [disabled]="!salesForm.valid"
+        [disabled]="salesForm.invalid || isLoadingResults()"
         mat-flat-button
         color="primary"
       >

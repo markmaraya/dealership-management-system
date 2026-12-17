@@ -1,7 +1,6 @@
 import { environment } from '../../../environments/environment';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { io } from 'socket.io-client';
-import { Router } from '@angular/router';
 import { ApiService } from '../../api.service';
 import {
   UntypedFormControl,
@@ -22,9 +21,9 @@ import {
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
-
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { Expenses } from '../../models/expenses';
 
 /** Error when invalid control is dirty, touched, or submitted. */
 export class MyErrorStateMatcher implements ErrorStateMatcher {
@@ -56,30 +55,27 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
   ],
 })
 export class AddExpensesComponent implements OnInit {
-  socket = io(environment.apiUrl);
+  private readonly api = inject(ApiService);
+  private readonly formBuilder = inject(UntypedFormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
 
+  readonly dialogRef = inject(MatDialogRef<AddExpensesComponent>);
+  readonly snackBar = inject(MatSnackBar);
+  readonly data = inject<any>(MAT_DIALOG_DATA);
+
+  readonly isLoadingResults = signal(false);
+
+  socket = io(environment.apiUrl);
   salesForm!: UntypedFormGroup;
   _id = '';
-  _unitCode = '';
-  amount = '';
-  description = '';
-  encodedBy = '';
-  dateEncoded!: Date;
-  isLoadingResults = false;
   matcher = new MyErrorStateMatcher();
-  public data = inject<any>(MAT_DIALOG_DATA);
-
-  constructor(
-    private router: Router,
-    private api: ApiService,
-    private formBuilder: UntypedFormBuilder,
-    public dialogRef: MatDialogRef<AddExpensesComponent>,
-    public snackBar: MatSnackBar,
-  ) {}
 
   ngOnInit(): void {
-    this._id = this.data._id;
-    this._unitCode = this.data.unitCode;
+    this.destroyRef.onDestroy(() => {
+      this.socket.disconnect();
+    });
+
+    this._id = this.data?._id ?? '';
     this.salesForm = this.formBuilder.group({
       amount: [null, Validators.required],
       description: [null, Validators.required],
@@ -88,39 +84,46 @@ export class AddExpensesComponent implements OnInit {
   }
 
   onFormSubmit() {
-    this.isLoadingResults = true;
+    if (this.salesForm.invalid) {
+      this.salesForm.markAllAsTouched();
+      return;
+    }
 
-    this.salesForm.setValue({
-      amount: this.salesForm.value.amount,
-      description: this.salesForm.value.description,
-      encodedBy: this.salesForm.value.encodedBy,
+    this.isLoadingResults.set(true);
+    const raw = this.salesForm.value;
+    const payload: Expenses = Object.assign(new Expenses(), {
+      amount: Number(raw.amount),
+      description: raw.description,
+      encodedBy: raw.encodedBy,
+      unitCode: this._id,
+      dateEncoded: new Date(),
     });
 
-    this.salesForm.value.unitCode = this._id;
-    this.salesForm.value.dateEncoded = Date.now();
+    this.api.addExpenses(payload).subscribe({
+      next: (res: Expenses) => {
+        const createdId = (res as Expenses & { _id?: string })?._id ?? res?.id;
+        if (!createdId) {
+          this.isLoadingResults.set(false);
+          this.snackBar.open('Error adding expenses', 'Close', {
+            duration: 3000,
+          });
+          return;
+        }
 
-    this.api.addExpenses(this.salesForm.value).subscribe(
-      (res: any) => {
-        const id = res._id;
-        this.isLoadingResults = false;
-        this.socket.emit('updatedata', res);
-        this.dialogRef.close();
+        this.isLoadingResults.set(false);
+        this.socket.emit('update-data', res);
         this.snackBar.open('Expenses added successfully', 'Close', {
           duration: 5000,
         });
-        this.router
-          .navigateByUrl('/', { skipLocationChange: true })
-          .then(() => {
-            this.router.navigate(['/unit-details', this._id]);
-          });
+        this.dialogRef.close(true);
       },
-      (err: any) => {
-        console.log(err);
-        this.isLoadingResults = false;
+      error: (err: unknown) => {
+        console.error(err);
+        this.isLoadingResults.set(false);
         this.snackBar.open('Error adding expenses', 'Close', {
           duration: 3000,
         });
       },
-    );
+    });
   }
 }
