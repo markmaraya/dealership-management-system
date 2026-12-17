@@ -10,12 +10,13 @@
           [errorStateMatcher]="matcher"
         />
         @if (salesForm.get("unitCode")?.hasError("required")) {
-          <mat-error> Please enter Unit Code </mat-error>
+          <mat-error>Please enter Unit Code</mat-error>
         }
         @if (salesForm.get("unitCode")?.hasError("unitCodeExists")) {
-          <mat-error> Unit Code already exists </mat-error>
+          <mat-error>Unit Code already exists</mat-error>
         }
       </mat-form-field>
+
       <mat-form-field class="full-width mb-16" appearance="outline">
         <mat-label>Make and Model</mat-label>
         <input
@@ -23,15 +24,9 @@
           formControlName="makeAndModel"
           [errorStateMatcher]="matcher"
         />
-        <mat-error>
-          @if (
-            !salesForm.get("makeAndModel")?.valid &&
-            salesForm.get("makeAndModel")?.touched
-          ) {
-            <span>Please enter Make and Model</span>
-          }
-        </mat-error>
+        <mat-error>Please enter Make and Model</mat-error>
       </mat-form-field>
+
       <mat-form-field class="full-width mb-16" appearance="outline">
         <mat-label>Body Type</mat-label>
         <input
@@ -39,15 +34,9 @@
           formControlName="bodyType"
           [errorStateMatcher]="matcher"
         />
-        <mat-error>
-          @if (
-            !salesForm.get("bodyType")?.valid &&
-            salesForm.get("bodyType")?.touched
-          ) {
-            <span>Please enter Body Type</span>
-          }
-        </mat-error>
+        <mat-error>Please enter Body Type</mat-error>
       </mat-form-field>
+
       <mat-form-field class="full-width mb-16" appearance="outline">
         <mat-label>Chasis Code</mat-label>
         <input
@@ -55,15 +44,9 @@
           formControlName="chasisCode"
           [errorStateMatcher]="matcher"
         />
-        <mat-error>
-          @if (
-            !salesForm.get("chasisCode")?.valid &&
-            salesForm.get("chasisCode")?.touched
-          ) {
-            <span>Please enter Chasis Code</span>
-          }
-        </mat-error>
+        <mat-error>Please enter Chasis Code</mat-error>
       </mat-form-field>
+
       <mat-form-field
         class="full-width"
         floatLabel="always"
@@ -77,13 +60,17 @@
           accept="image/png, image/jpeg, image/jpg"
         />
         <mat-icon matSuffix>folder</mat-icon>
+        @if (salesForm.get("imageFile")?.hasError("invalidFileType")) {
+          <mat-error>Only PNG and JPEG images are allowed</mat-error>
+        }
       </mat-form-field>
     </mat-dialog-content>
+
     <mat-dialog-actions>
-      <button mat-button mat-dialog-close>Back</button>
+      <button type="button" mat-button mat-dialog-close>Back</button>
       <button
         type="submit"
-        [disabled]="!salesForm.valid"
+        [disabled]="salesForm.invalid || isLoadingResults()"
         mat-flat-button
         color="primary"
       >
