@@ -16,27 +16,16 @@
         class="sales-form"
       >
         <div class="form-fields">
-          <mat-form-field
-            appearance="outline"
-            [floatLabel]="floatLabelControl.value"
-          >
+          <mat-form-field appearance="outline">
             <mat-label>Search Units</mat-label>
             <input
               matInput
               placeholder="Input Search Word"
               formControlName="searchWord"
-              [errorStateMatcher]="matcher"
             />
           </mat-form-field>
-          <mat-form-field
-            appearance="outline"
-            [hideRequiredMarker]="hideRequiredControl.value"
-            [floatLabel]="floatLabelControl.value"
-          >
-            <mat-select
-              formControlName="searchBy"
-              [errorStateMatcher]="matcher"
-            >
+          <mat-form-field appearance="outline">
+            <mat-select formControlName="searchBy">
               <mat-option value="all">All</mat-option>
               <mat-option value="unitCode">Unit Code</mat-option>
               <mat-option value="makeAndModel">Make and Model</mat-option>
@@ -70,74 +59,69 @@
 
     <div class="table-wrapper">
       <div class="table-scroll-wrapper">
-        @if (data()) {
-          <table
-            mat-table
-            [dataSource]="data()"
-            class="example-table"
-            matSort
-            matSortActive="unitCode"
-            matSortDisableClear
-            matSortDirection="asc"
-          >
-            <ng-container matColumnDef="unitCode">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>
-                Unit Code
-              </th>
-              <td mat-cell *matCellDef="let row">{{ row.unitCode }}</td>
-            </ng-container>
-            <ng-container matColumnDef="makeAndModel">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>
-                Make and Model
-              </th>
-              <td mat-cell *matCellDef="let row">{{ row.makeAndModel }}</td>
-            </ng-container>
-            <ng-container matColumnDef="bodyType">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>
-                Body Type
-              </th>
-              <td mat-cell *matCellDef="let row">{{ row.bodyType }}</td>
-            </ng-container>
-            <ng-container matColumnDef="chasisCode">
-              <th mat-header-cell *matHeaderCellDef mat-sort-header>
-                Chasis Code
-              </th>
-              <td mat-cell *matCellDef="let row">{{ row.chasisCode }}</td>
-            </ng-container>
-            <ng-container matColumnDef="actions">
-              <th mat-header-cell *matHeaderCellDef class="text-center">
-                Actions
-              </th>
-              <td mat-cell *matCellDef="let row" class="actions-column">
-                <button
-                  class="sold-button"
-                  matButton="outlined"
-                  (click)="
-                    openMarkAsSoldDialog(row._id, row.unitCode);
-                    $event.stopPropagation()
-                  "
-                >
-                  Mark as Sold
-                </button>
-              </td>
-            </ng-container>
-            <tr
-              mat-header-row
-              *matHeaderRowDef="displayedColumns; sticky: true"
-            ></tr>
-            <tr
-              mat-row
-              *matRowDef="let row; columns: displayedColumns"
-              [routerLink]="['/unit-details/', row._id]"
-              queryParamsHandling="preserve"
-            ></tr>
-            <tr class="mat-row no-data-row" *matNoDataRow>
-              <td class="mat-cell" [colSpan]="displayedColumns.length">
-                No units found
-              </td>
-            </tr>
-          </table>
-        }
+        <table
+          mat-table
+          [dataSource]="data()"
+          class="example-table"
+          matSort
+          matSortActive="unitCode"
+          matSortDisableClear
+          matSortDirection="asc"
+        >
+          <ng-container matColumnDef="unitCode">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Unit Code</th>
+            <td mat-cell *matCellDef="let row">{{ row.unitCode }}</td>
+          </ng-container>
+          <ng-container matColumnDef="makeAndModel">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              Make and Model
+            </th>
+            <td mat-cell *matCellDef="let row">{{ row.makeAndModel }}</td>
+          </ng-container>
+          <ng-container matColumnDef="bodyType">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>Body Type</th>
+            <td mat-cell *matCellDef="let row">{{ row.bodyType }}</td>
+          </ng-container>
+          <ng-container matColumnDef="chasisCode">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              Chasis Code
+            </th>
+            <td mat-cell *matCellDef="let row">{{ row.chasisCode }}</td>
+          </ng-container>
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef class="text-center">
+              Actions
+            </th>
+            <td mat-cell *matCellDef="let row" class="actions-column">
+              <button
+                type="button"
+                class="sold-button"
+                matButton="outlined"
+                (click)="
+                  openMarkAsSoldDialog(row._id, row.unitCode);
+                  $event.stopPropagation()
+                "
+              >
+                Mark as Sold
+              </button>
+            </td>
+          </ng-container>
+          <tr
+            mat-header-row
+            *matHeaderRowDef="displayedColumns; sticky: true"
+          ></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: displayedColumns"
+            [routerLink]="['/unit-details/', row._id]"
+            queryParamsHandling="preserve"
+          ></tr>
+          <tr class="mat-row no-data-row" *matNoDataRow>
+            <td class="mat-cell" [colSpan]="displayedColumns.length">
+              No units found
+            </td>
+          </tr>
+        </table>
         <mat-paginator
           [pageSize]="10"
           [pageSizeOptions]="[10, 50, 100]"

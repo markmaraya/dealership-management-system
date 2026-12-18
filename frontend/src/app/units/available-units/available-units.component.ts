@@ -1,5 +1,6 @@
 import { environment } from '../../../environments/environment';
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   OnInit,
@@ -10,12 +11,10 @@ import {
   signal,
 } from '@angular/core';
 import {
-  UntypedFormControl,
-  FormGroupDirective,
-  UntypedFormBuilder,
-  UntypedFormGroup,
-  NgForm,
+  FormControl,
+  FormGroup,
   FormsModule,
+  NonNullableFormBuilder,
   ReactiveFormsModule,
 } from '@angular/forms';
 import { UpperCasePipe } from '@angular/common';
@@ -29,7 +28,7 @@ import { AddUnitsComponent } from '../../unit-details/add-units/add-units.compon
 import { MatPaginator, MatPaginatorModule } from '@angular/material/paginator';
 import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSort, MatSortModule } from '@angular/material/sort';
-import { ErrorStateMatcher, MatOptionModule } from '@angular/material/core';
+import { MatOptionModule } from '@angular/material/core';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatIconModule } from '@angular/material/icon';
@@ -39,25 +38,16 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
-/** Error when invalid control is dirty, touched, or submitted. */
-export class MyErrorStateMatcher implements ErrorStateMatcher {
-  isErrorState(
-    control: UntypedFormControl | null,
-    form: FormGroupDirective | NgForm | null,
-  ): boolean {
-    const isSubmitted = form && form.submitted;
-    return !!(
-      control &&
-      control.invalid &&
-      (control.dirty || control.touched || isSubmitted)
-    );
-  }
-}
+type SalesSearchForm = FormGroup<{
+  searchWord: FormControl<string>;
+  searchBy: FormControl<string>;
+}>;
 
 @Component({
   selector: 'app-available-units',
   templateUrl: './available-units.component.html',
   styleUrls: ['./available-units.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [UpperCasePipe],
   imports: [
     MatProgressSpinnerModule,
@@ -79,7 +69,7 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 })
 export class AvailableUnitsComponent implements OnInit {
   private readonly api = inject(ApiService);
-  private readonly fb = inject(UntypedFormBuilder);
+  private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly uppercasePipe = inject(UpperCasePipe);
@@ -97,16 +87,16 @@ export class AvailableUnitsComponent implements OnInit {
     new MatTableDataSource<Units>([]),
   );
   readonly isLoadingResults = signal<boolean>(true);
+  readonly searchState = signal({ searchWord: '', searchBy: 'all' });
 
-  socket = io(environment.apiUrl);
+  private readonly socket = io(environment.apiUrl);
 
-  salesForm!: UntypedFormGroup;
-  unitsForm!: UntypedFormGroup;
-  matcher = new MyErrorStateMatcher();
-  hideRequiredControl = new UntypedFormControl(false);
-  floatLabelControl = new UntypedFormControl('auto');
+  readonly salesForm: SalesSearchForm = this.fb.group({
+    searchWord: this.fb.control(''),
+    searchBy: this.fb.control('all'),
+  });
 
-  displayedColumns: string[] = [
+  readonly displayedColumns: string[] = [
     'unitCode',
     'makeAndModel',
     'bodyType',
@@ -132,21 +122,13 @@ export class AvailableUnitsComponent implements OnInit {
       const searchWord = this.q() ?? '';
       const searchBy = this.by() || 'all';
 
-      if (this.salesForm) {
-        this.salesForm.patchValue(
-          { searchWord, searchBy },
-          { emitEvent: false },
-        );
-      }
-
-      if (this.data()) {
-        this.applyFilter(searchWord, searchBy);
-      }
+      this.searchState.set({ searchWord, searchBy });
+      this.salesForm.patchValue({ searchWord, searchBy }, { emitEvent: false });
+      this.applyFilter(searchWord, searchBy);
     });
   }
 
   ngOnInit(): void {
-    this.initForm();
     this.getUnits();
 
     const handleUpdateData = () => {
@@ -161,32 +143,28 @@ export class AvailableUnitsComponent implements OnInit {
     });
   }
 
-  getUnits() {
+  getUnits(): void {
     this.isLoadingResults.set(true);
 
     this.api.getUnits().subscribe({
-      next: (res: any) => {
-        const filteredRes: Units[] = res.filter(
-          (item: Units) => item.status?.toLowerCase() === 'available',
+      next: (res: Units[]) => {
+        const filteredRes = res.filter(
+          (item) => item.status?.toLowerCase() === 'available',
         );
 
         const dataSource = new MatTableDataSource<Units>(filteredRes);
         this.data.set(dataSource);
 
-        const searchWord = (
-          this.salesForm?.value?.searchWord ??
-          this.q() ??
-          ''
-        ).trim();
-        const searchBy = this.salesForm?.value?.searchBy || this.by() || 'all';
+        const { searchWord, searchBy } = this.searchState();
+        const trimmedSearch = searchWord.trim();
 
-        if (searchWord) {
-          this.applyFilter(searchWord, searchBy);
+        if (trimmedSearch) {
+          this.applyFilter(trimmedSearch, searchBy || 'all');
         }
 
         this.isLoadingResults.set(false);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Failed to load available units', 'Close', {
@@ -196,14 +174,7 @@ export class AvailableUnitsComponent implements OnInit {
     });
   }
 
-  initForm() {
-    this.salesForm = this.fb.group({
-      searchWord: [''],
-      searchBy: ['all'],
-    });
-  }
-
-  applyFilter(filterValue: string, searchBy?: string) {
+  applyFilter(filterValue: string, searchBy?: string): void {
     const dataSource = this.data();
     if (!dataSource) {
       return;
@@ -243,33 +214,36 @@ export class AvailableUnitsComponent implements OnInit {
     dataSource.filter = normalizedFilter;
   }
 
-  onFormSubmit() {
-    const rawValue = (this.salesForm.value.searchWord ?? '').trim();
-    const searchBy = this.salesForm.value.searchBy || 'all';
+  onFormSubmit(): void {
+    const { searchWord, searchBy } = this.salesForm.getRawValue();
+    const rawValue = searchWord.trim();
+    const normalizedBy = searchBy || 'all';
 
     if (!rawValue) {
       return;
     }
 
-    this.applyFilter(rawValue, searchBy);
+    this.searchState.set({ searchWord: rawValue, searchBy: normalizedBy });
+    this.applyFilter(rawValue, normalizedBy);
 
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
         q: rawValue,
-        by: searchBy === 'all' ? null : searchBy,
+        by: normalizedBy === 'all' ? null : normalizedBy,
       },
       queryParamsHandling: 'merge',
     });
   }
 
-  clearSearch() {
+  clearSearch(): void {
     this.salesForm.reset({
       searchWord: '',
       searchBy: 'all',
     });
     this.salesForm.markAsPristine();
     this.salesForm.markAsUntouched();
+    this.searchState.set({ searchWord: '', searchBy: 'all' });
 
     const dataSource = this.data();
     if (dataSource) {
@@ -286,7 +260,7 @@ export class AvailableUnitsComponent implements OnInit {
     });
   }
 
-  openMarkAsSoldDialog(id: any, unit: string) {
+  openMarkAsSoldDialog(id: string, unit: string): void {
     const confirmDialog = this.dialog.open(ConfirmationDialogComponent, {
       data: {
         title: 'Mark Unit as Sold',
@@ -300,15 +274,20 @@ export class AvailableUnitsComponent implements OnInit {
     });
   }
 
-  addNewUnit() {
-    this.dialog.open(AddUnitsComponent);
+  addNewUnit(): void {
+    const dialogRef = this.dialog.open(AddUnitsComponent);
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result) {
+        this.getUnits();
+      }
+    });
   }
 
   private setStatusToSold(id: string): void {
     this.isLoadingResults.set(true);
 
     this.api.getUnitsById(id).subscribe({
-      next: (result: any) => {
+      next: (result: Units & { _id?: string }) => {
         const updatedUnit: Units = {
           id: result.id ?? result._id ?? id,
           unitCode: result.unitCode ?? '',
@@ -321,7 +300,7 @@ export class AvailableUnitsComponent implements OnInit {
         };
 
         this.api.updateUnits(id, updatedUnit).subscribe({
-          next: (res: any) => {
+          next: (res: Units) => {
             this.isLoadingResults.set(false);
             this.socket.emit('update-data', res);
             this.snackBar.open(
@@ -331,7 +310,7 @@ export class AvailableUnitsComponent implements OnInit {
             );
             this.getUnits();
           },
-          error: (err: any) => {
+          error: (err: unknown) => {
             console.error(err);
             this.isLoadingResults.set(false);
             this.snackBar.open('Error marking unit as sold', 'Close', {
@@ -340,7 +319,7 @@ export class AvailableUnitsComponent implements OnInit {
           },
         });
       },
-      error: (err: any) => {
+      error: (err: unknown) => {
         console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Failed to load unit details', 'Close', {
