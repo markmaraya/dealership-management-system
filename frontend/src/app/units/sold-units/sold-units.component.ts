@@ -1,5 +1,6 @@
 import { environment } from '../../../environments/environment';
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   OnInit,
@@ -10,12 +11,10 @@ import {
   signal,
 } from '@angular/core';
 import {
-  UntypedFormControl,
-  FormGroupDirective,
-  UntypedFormBuilder,
-  UntypedFormGroup,
-  NgForm,
+  FormControl,
+  FormGroup,
   FormsModule,
+  NonNullableFormBuilder,
   ReactiveFormsModule,
 } from '@angular/forms';
 import { RouterLink, Router, ActivatedRoute } from '@angular/router';
@@ -28,7 +27,7 @@ import { MatTableDataSource, MatTableModule } from '@angular/material/table';
 import { MatSort, MatSortModule } from '@angular/material/sort';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
-import { ErrorStateMatcher, MatOptionModule } from '@angular/material/core';
+import { MatOptionModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatSelectModule } from '@angular/material/select';
@@ -36,25 +35,16 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 
-/** Error when invalid control is dirty, touched, or submitted. */
-export class MyErrorStateMatcher implements ErrorStateMatcher {
-  isErrorState(
-    control: UntypedFormControl | null,
-    form: FormGroupDirective | NgForm | null,
-  ): boolean {
-    const isSubmitted = form && form.submitted;
-    return !!(
-      control &&
-      control.invalid &&
-      (control.dirty || control.touched || isSubmitted)
-    );
-  }
-}
+type SalesSearchForm = FormGroup<{
+  searchWord: FormControl<string>;
+  searchBy: FormControl<string>;
+}>;
 
 @Component({
   selector: 'app-sold-units',
   templateUrl: './sold-units.component.html',
   styleUrls: ['./sold-units.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatProgressSpinnerModule,
     FormsModule,
@@ -75,7 +65,7 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 })
 export class SoldUnitsComponent implements OnInit {
   private readonly api = inject(ApiService);
-  private readonly fb = inject(UntypedFormBuilder);
+  private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
@@ -92,16 +82,16 @@ export class SoldUnitsComponent implements OnInit {
     new MatTableDataSource<Units>([]),
   );
   readonly isLoadingResults = signal<boolean>(true);
+  readonly searchState = signal({ searchWord: '', searchBy: 'all' });
 
-  socket = io(environment.apiUrl);
+  private readonly socket = io(environment.apiUrl);
 
-  salesForm!: UntypedFormGroup;
-  unitsForm!: UntypedFormGroup;
-  matcher = new MyErrorStateMatcher();
-  hideRequiredControl = new UntypedFormControl(false);
-  floatLabelControl = new UntypedFormControl('auto');
+  readonly salesForm: SalesSearchForm = this.fb.group({
+    searchWord: this.fb.control(''),
+    searchBy: this.fb.control('all'),
+  });
 
-  displayedColumns: string[] = [
+  readonly displayedColumns: string[] = [
     'unitCode',
     'makeAndModel',
     'bodyType',
@@ -126,21 +116,13 @@ export class SoldUnitsComponent implements OnInit {
       const searchWord = this.q() ?? '';
       const searchBy = this.by() || 'all';
 
-      if (this.salesForm) {
-        this.salesForm.patchValue(
-          { searchWord, searchBy },
-          { emitEvent: false },
-        );
-      }
-
-      if (this.data()) {
-        this.applyFilter(searchWord, searchBy);
-      }
+      this.searchState.set({ searchWord, searchBy });
+      this.salesForm.patchValue({ searchWord, searchBy }, { emitEvent: false });
+      this.applyFilter(searchWord, searchBy);
     });
   }
 
   ngOnInit(): void {
-    this.initForm();
     this.getUnits();
 
     const handleUpdateData = () => {
@@ -155,49 +137,38 @@ export class SoldUnitsComponent implements OnInit {
     });
   }
 
-  getUnits() {
+  getUnits(): void {
     this.isLoadingResults.set(true);
 
     this.api.getUnits().subscribe({
-      next: (res: any) => {
-        const filteredRes: Units[] = res.filter(
-          (item: Units) => item.status?.toLowerCase() === 'sold',
+      next: (res: Units[]) => {
+        const filteredRes = res.filter(
+          (item) => item.status?.toLowerCase() === 'sold',
         );
 
         const dataSource = new MatTableDataSource<Units>(filteredRes);
         this.data.set(dataSource);
 
-        const searchWord = (
-          this.salesForm?.value?.searchWord ??
-          this.q() ??
-          ''
-        ).trim();
-        const searchBy = this.salesForm?.value?.searchBy || this.by() || 'all';
+        const { searchWord, searchBy } = this.searchState();
+        const trimmedSearch = searchWord.trim();
 
-        if (searchWord) {
-          this.applyFilter(searchWord, searchBy);
+        if (trimmedSearch) {
+          this.applyFilter(trimmedSearch, searchBy || 'all');
         }
 
         this.isLoadingResults.set(false);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error(err);
         this.isLoadingResults.set(false);
-        this.snackBar.open('Failed to load available units', 'Close', {
+        this.snackBar.open('Failed to load sold units', 'Close', {
           duration: 3000,
         });
       },
     });
   }
 
-  initForm() {
-    this.salesForm = this.fb.group({
-      searchWord: [''],
-      searchBy: ['all'],
-    });
-  }
-
-  applyFilter(filterValue: string, searchBy?: any) {
+  applyFilter(filterValue: string, searchBy?: string): void {
     const dataSource = this.data();
     if (!dataSource) {
       return;
@@ -237,33 +208,36 @@ export class SoldUnitsComponent implements OnInit {
     dataSource.filter = normalizedFilter;
   }
 
-  onFormSubmit() {
-    const rawValue = (this.salesForm.value.searchWord ?? '').trim();
-    const searchBy = this.salesForm.value.searchBy || 'all';
+  onFormSubmit(): void {
+    const { searchWord, searchBy } = this.salesForm.getRawValue();
+    const rawValue = searchWord.trim();
+    const normalizedBy = searchBy || 'all';
 
     if (!rawValue) {
       return;
     }
 
-    this.applyFilter(rawValue, searchBy);
+    this.searchState.set({ searchWord: rawValue, searchBy: normalizedBy });
+    this.applyFilter(rawValue, normalizedBy);
 
     this.router.navigate([], {
       relativeTo: this.route,
       queryParams: {
         q: rawValue,
-        by: searchBy === 'all' ? null : searchBy,
+        by: normalizedBy === 'all' ? null : normalizedBy,
       },
       queryParamsHandling: 'merge',
     });
   }
 
-  clearSearch() {
+  clearSearch(): void {
     this.salesForm.reset({
       searchWord: '',
       searchBy: 'all',
     });
     this.salesForm.markAsPristine();
     this.salesForm.markAsUntouched();
+    this.searchState.set({ searchWord: '', searchBy: 'all' });
 
     const dataSource = this.data();
     if (dataSource) {
