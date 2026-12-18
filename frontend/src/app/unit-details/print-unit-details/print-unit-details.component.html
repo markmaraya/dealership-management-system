@@ -32,7 +32,7 @@
     @if (showExpenses() > 0) {
       <div>
         <h3 class="print-expenses-label">Expenses</h3>
-        <mat-table [dataSource]="units().expenses ?? []" class="example-table">
+        <mat-table [dataSource]="expensesList()" class="example-table">
           <ng-container matColumnDef="amount">
             <mat-header-cell *matHeaderCellDef>Amount</mat-header-cell>
             <mat-cell *matCellDef="let row">
