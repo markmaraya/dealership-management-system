@@ -86,11 +86,28 @@ router.post("/", async function (req, res, next) {
 router.put("/:id", async function (req, res, next) {
   try {
     const payload = { ...req.body };
+    const unitId = req.params.id;
+
     if (typeof payload.unitCode === "string") {
-      payload.unitCode = normalizeUnitCode(payload.unitCode);
+      const normalizedCode = normalizeUnitCode(payload.unitCode);
+      payload.unitCode = normalizedCode;
+
+      if (normalizedCode) {
+        const duplicate = await Units.findOne({
+          _id: { $ne: unitId },
+          unitCode: new RegExp(`^${escapeRegex(normalizedCode)}$`, "i"),
+        })
+          .select("_id")
+          .lean()
+          .exec();
+
+        if (duplicate) {
+          return res.status(409).json({ message: "Unit code already exists" });
+        }
+      }
     }
 
-    const updated = await Units.findByIdAndUpdate(req.params.id, payload, {
+    const updated = await Units.findByIdAndUpdate(unitId, payload, {
       new: true,
       runValidators: true,
     }).exec();
@@ -98,6 +115,7 @@ router.put("/:id", async function (req, res, next) {
     if (!updated) {
       return res.status(404).json({ message: "Unit not found" });
     }
+
     return res.json(updated);
   } catch (err) {
     if (isDuplicateKeyError(err)) {
