@@ -147,13 +147,17 @@ export class EditUnitDetailsComponent implements OnInit {
 
     this.isLoadingResults.set(true);
     const raw = this.salesForm.getRawValue();
+    const expenses = Array.isArray(raw.expenses)
+      ? (raw.expenses as Expenses[])
+      : undefined;
+
     const payload: UpdateUnitPayload = {
       unitCode: raw.unitCode.trim(),
       makeAndModel: raw.makeAndModel.trim(),
       bodyType: raw.bodyType.trim(),
       chasisCode: raw.chasisCode.trim(),
       status: raw.status,
-      expenses: raw.expenses ?? undefined,
+      ...(expenses !== undefined ? { expenses } : {}),
     };
 
     if (raw.imageFile) {

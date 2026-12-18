@@ -1,3 +1,4 @@
+import { Expenses } from './expenses';
 import { Gallery } from './gallery';
 
 export class Units {
@@ -7,6 +8,6 @@ export class Units {
   bodyType!: string;
   chasisCode!: string;
   status!: string;
-  expenses!: any;
+  expenses!: Expenses[];
   imageFile!: Gallery;
 }

@@ -138,14 +138,20 @@ export class AddUnitsComponent implements OnInit {
         });
 
         const selectedFile = raw.imageFile;
-        const unitPayload = {
+        const expenses: Expenses[] = Array.isArray(raw.expenses)
+          ? (raw.expenses as Expenses[])
+          : [];
+
+        const unitPayload = Object.assign(new Units(), {
+          id: '',
           unitCode,
           makeAndModel: raw.makeAndModel.trim(),
           bodyType: raw.bodyType.trim(),
           chasisCode: raw.chasisCode.trim(),
           status: 'available',
-          expenses: raw.expenses ?? new Expenses(),
-        } as Units;
+          expenses,
+          imageFile: { id: '', imageUrl: '', uploaded: null, unitCode },
+        });
 
         this.api.addUnits(unitPayload).subscribe({
           next: (res: Units) => {
