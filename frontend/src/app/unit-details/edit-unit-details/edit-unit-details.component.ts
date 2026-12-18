@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import { io } from 'socket.io-client';
 import { Router } from '@angular/router';
+import { HttpEventType, HttpResponse } from '@angular/common/http';
 import { ApiService } from '../../api.service';
 import {
   AbstractControl,
@@ -228,16 +229,27 @@ export class EditUnitDetailsComponent implements OnInit {
     } as Gallery;
 
     this.api.addGallery(galleryMeta, file, unitId).subscribe({
-      next: (res: { body?: { _id?: string } } | null) => {
+      next: (event) => {
+        if (
+          event.type !== HttpEventType.Response ||
+          !(event instanceof HttpResponse)
+        ) {
+          return;
+        }
+
+        const body = event.body as { _id?: string } | null;
+
         this.isLoadingResults.set(false);
         this.snackBar.open('Unit details updated successfully', 'Close', {
           duration: 5000,
         });
-        if (res?.body?._id) {
+
+        if (body?._id) {
           this.router.navigate(['/unit-details', unitId], {
-            queryParams: { imgId: res.body._id },
+            queryParams: { imgId: body._id },
           });
         }
+
         this.dialogRef.close(true);
       },
       error: (err: unknown) => {

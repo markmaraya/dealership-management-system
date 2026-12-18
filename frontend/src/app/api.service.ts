@@ -1,10 +1,11 @@
 import { environment } from '../environments/environment';
-import { Injectable } from '@angular/core';
-import { Observable, of, throwError } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import { Observable, throwError } from 'rxjs';
 import {
   HttpClient,
-  HttpHeaders,
   HttpErrorResponse,
+  HttpEvent,
+  HttpHeaders,
   HttpParams,
   HttpRequest,
 } from '@angular/common/http';
@@ -16,160 +17,156 @@ import { Gallery } from './models/gallery';
 const httpOptions = {
   headers: new HttpHeaders({ 'Content-Type': 'application/json' }),
 };
-const apiUrl = 'http://localhost:4000/api';
+const apiUrl = `${environment.apiUrl}/api`;
 const galleryUrl = `${environment.apiUrl}/gallery`;
 
 @Injectable({
   providedIn: 'root',
 })
 export class ApiService {
-  constructor(private http: HttpClient) {
-    console.log('API Service');
-  }
+  private readonly http = inject(HttpClient);
 
-  private handleError<T>(operation = 'operation', result?: T) {
-    return (error: any): Observable<T> => {
-      console.error(error);
-      return of(result as T);
+  private handleError(operation: string) {
+    return (error: HttpErrorResponse): Observable<never> => {
+      console.error(`${operation} failed:`, error);
+      return throwError(
+        () => new Error(`Failed during ${operation}. Please try again.`),
+      );
     };
   }
 
-  private handleGalleryError(error: HttpErrorResponse): any {
+  private handleGalleryError(error: HttpErrorResponse): Observable<never> {
     if (error.error instanceof ErrorEvent) {
-      console.error('An error occurred:', error.error.message);
+      console.error('Gallery error:', error.error.message);
     } else {
       console.error(
-        `Backend returned code ${error.status}, ` + `body was: ${error.error}`,
+        `Gallery backend returned code ${error.status}, body was:`,
+        error.error,
       );
     }
-    return throwError('Something bad happened; please try again later.');
+    return throwError(
+      () => new Error('Something bad happened; please try again later.'),
+    );
   }
 
   // Units
 
   getUnits(): Observable<Units[]> {
-    console.log('API Get Units');
-    return this.http.get<Units[]>(`${apiUrl}`).pipe(
-      tap((units) => console.log('Fetched Units')),
-      catchError(this.handleError('getUnits', [])),
+    return this.http.get<Units[]>(apiUrl).pipe(
+      tap(() => console.log('Fetched Units')),
+      catchError(this.handleError('getUnits')),
     );
   }
 
   getUnitsById(id: string, imgId?: string): Observable<Units> {
-    let url = `${apiUrl}/${id}`;
-
+    let params = new HttpParams();
     if (imgId) {
-      url += `?imgId=${imgId}`;
+      params = params.set('imgId', imgId);
     }
 
-    return this.http.get<Units>(url).pipe(
-      tap((_) => console.log(`Fetched Units id=${id}`)),
-      catchError(this.handleError<Units>(`getUnitsById id=${id}`)),
+    return this.http.get<Units>(`${apiUrl}/${id}`, { params }).pipe(
+      tap(() => console.log(`Fetched Units id=${id}`)),
+      catchError(this.handleError(`getUnitsById id=${id}`)),
     );
   }
 
   getUnitsByUnitCode(unitCode: string): Observable<Units> {
-    const url = `${apiUrl}/unitCode/${unitCode}`;
-    return this.http.get<Units>(url).pipe(
-      tap((_) => console.log(`Fetched Unit unitCode=${unitCode}`)),
-      catchError(
-        this.handleError<Units>(`getUnitsByUnitCode unitCode=${unitCode}`),
-      ),
+    return this.http.get<Units>(`${apiUrl}/unitCode/${unitCode}`).pipe(
+      tap(() => console.log(`Fetched Unit unitCode=${unitCode}`)),
+      catchError(this.handleError(`getUnitsByUnitCode unitCode=${unitCode}`)),
     );
   }
 
   addUnits(units: Units): Observable<Units> {
     return this.http.post<Units>(apiUrl, units, httpOptions).pipe(
-      tap((s: Units) => console.log(`Added Units w/ id=${s.id}`)),
-      catchError(this.handleError<Units>('addUnits')),
+      tap((created) => console.log(`Added Units w/ id=${created.id}`)),
+      catchError(this.handleError('addUnits')),
     );
   }
 
-  updateUnits(id: string, units: Units): Observable<any> {
-    const url = `${apiUrl}/${id}`;
-    return this.http.put(url, units, httpOptions).pipe(
-      tap((_) => console.log(`Updated Units id=${id}`)),
-      catchError(this.handleError<any>('updateUnits')),
+  updateUnits(id: string, units: Partial<Units> | Units): Observable<Units> {
+    return this.http.put<Units>(`${apiUrl}/${id}`, units, httpOptions).pipe(
+      tap(() => console.log(`Updated Units id=${id}`)),
+      catchError(this.handleError('updateUnits')),
     );
   }
 
   deleteUnits(id: string): Observable<Units> {
-    const url = `${apiUrl}/${id}`;
-    return this.http.delete<Units>(url, httpOptions).pipe(
-      tap((_) => console.log(`Deleted Units id=${id}`)),
-      catchError(this.handleError<Units>('deleteUnits')),
+    return this.http.delete<Units>(`${apiUrl}/${id}`, httpOptions).pipe(
+      tap(() => console.log(`Deleted Units id=${id}`)),
+      catchError(this.handleError('deleteUnits')),
     );
   }
 
   // Expenses
 
-  getExpensesByUnitCode(unitCode: string): Observable<Expenses> {
-    const url = `${apiUrl}/expenses/${unitCode}`;
-    return this.http.get<Expenses>(url).pipe(
-      tap((_) => console.log(`Fetched Expenses unitCode=${unitCode}`)),
+  getExpensesByUnitCode(unitCode: string): Observable<Expenses[]> {
+    return this.http.get<Expenses[]>(`${apiUrl}/expenses/${unitCode}`).pipe(
+      tap(() => console.log(`Fetched Expenses unitCode=${unitCode}`)),
       catchError(
-        this.handleError<Expenses>(
-          `getExpensesByUnitCode unitCode=${unitCode}`,
-        ),
+        this.handleError(`getExpensesByUnitCode unitCode=${unitCode}`),
       ),
     );
   }
 
   getExpensesById(id: string): Observable<Expenses> {
-    const url = `${apiUrl}/expenses/id/${id}`;
-    return this.http.get<Expenses>(url).pipe(
-      tap((_) => console.log(`Fetched Expenses id=${id}`)),
-      catchError(this.handleError<Expenses>(`getExpensesById id=${id}`)),
+    return this.http.get<Expenses>(`${apiUrl}/expenses/id/${id}`).pipe(
+      tap(() => console.log(`Fetched Expenses id=${id}`)),
+      catchError(this.handleError(`getExpensesById id=${id}`)),
     );
   }
 
   addExpenses(expenses: Expenses): Observable<Expenses> {
-    const url = `${apiUrl}/expenses`;
-    return this.http.post<Expenses>(url, expenses, httpOptions).pipe(
-      tap((s: Expenses) => console.log(`Added Expenses w/ id=${s.id}`)),
-      catchError(this.handleError<Expenses>('addExpenses')),
-    );
+    return this.http
+      .post<Expenses>(`${apiUrl}/expenses`, expenses, httpOptions)
+      .pipe(
+        tap((created) => console.log(`Added Expenses w/ id=${created.id}`)),
+        catchError(this.handleError('addExpenses')),
+      );
   }
 
-  updateExpenses(id: string, expenses: Expenses): Observable<any> {
-    const url = `${apiUrl}/expenses/${id}`;
-    return this.http.put(url, expenses, httpOptions).pipe(
-      tap((_) => console.log(`Updated Expenses id=${id}`)),
-      catchError(this.handleError<any>('updateExpenses')),
-    );
+  updateExpenses(
+    id: string,
+    expenses: Partial<Expenses> | Expenses,
+  ): Observable<Expenses> {
+    return this.http
+      .put<Expenses>(`${apiUrl}/expenses/${id}`, expenses, httpOptions)
+      .pipe(
+        tap(() => console.log(`Updated Expenses id=${id}`)),
+        catchError(this.handleError('updateExpenses')),
+      );
   }
 
   deleteExpenses(id: string): Observable<Expenses> {
-    const url = `${apiUrl}/expenses/${id}`;
-    return this.http.delete<Expenses>(url, httpOptions).pipe(
-      tap((_) => console.log(`Deleted Expenses id=${id}`)),
-      catchError(this.handleError<Expenses>('deleteExpenses')),
-    );
+    return this.http
+      .delete<Expenses>(`${apiUrl}/expenses/${id}`, httpOptions)
+      .pipe(
+        tap(() => console.log(`Deleted Expenses id=${id}`)),
+        catchError(this.handleError('deleteExpenses')),
+      );
   }
 
   // Gallery
 
-  getGalleryById(id: string): Observable<any> {
-    const url = `${galleryUrl}/${id}`;
+  getGalleryById(id: string): Observable<Gallery> {
     return this.http
-      .get<Gallery>(url)
+      .get<Gallery>(`${galleryUrl}/${id}`)
       .pipe(catchError(this.handleGalleryError));
   }
 
-  addGallery(gallery: Gallery, file: File, id: string): Observable<any> {
-    const url = `${galleryUrl}`;
+  addGallery(
+    _gallery: Gallery,
+    file: File,
+    id: string,
+  ): Observable<HttpEvent<unknown>> {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('unitCode', id);
-    const header = new HttpHeaders();
-    const params = new HttpParams();
 
-    const options = {
-      params,
+    const req = new HttpRequest('POST', galleryUrl, formData, {
       reportProgress: true,
-      headers: header,
-    };
-    const req = new HttpRequest('POST', url, formData, options);
+    });
+
     return this.http.request(req);
   }
 }
