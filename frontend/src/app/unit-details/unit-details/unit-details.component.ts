@@ -221,8 +221,14 @@ export class UnitDetailsComponent implements OnInit {
   }
 
   openEditUnitDialog(id: string) {
-    this.dialog.open(EditUnitDetailsComponent, {
+    const dialogRef = this.dialog.open(EditUnitDetailsComponent, {
       data: { _id: id },
+    });
+
+    dialogRef.afterClosed().subscribe((updated) => {
+      if (updated) {
+        this.getUnitsDetails(id, this.imgId());
+      }
     });
   }
 
