@@ -14,7 +14,6 @@
           class="hide-spin"
           placeholder="0"
           formControlName="amount"
-          [errorStateMatcher]="matcher"
         />
         <span matTextPrefix>₱&nbsp;</span>
         <mat-error>Please enter Amount</mat-error>
@@ -22,21 +21,13 @@
 
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Description</mat-label>
-        <input
-          matInput
-          formControlName="description"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="description" />
         <mat-error>Please enter Description</mat-error>
       </mat-form-field>
 
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Encoded By</mat-label>
-        <input
-          matInput
-          formControlName="encodedBy"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="encodedBy" />
         <mat-error>Please enter Encoded By</mat-error>
       </mat-form-field>
     </mat-dialog-content>

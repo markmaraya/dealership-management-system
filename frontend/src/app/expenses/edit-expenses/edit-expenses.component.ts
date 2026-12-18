@@ -1,18 +1,22 @@
 import { environment } from '../../../environments/environment';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { io } from 'socket.io-client';
 import { ApiService } from '../../api.service';
 import {
-  UntypedFormControl,
-  FormGroupDirective,
-  UntypedFormBuilder,
-  UntypedFormGroup,
-  NgForm,
-  Validators,
+  FormControl,
+  FormGroup,
   FormsModule,
+  NonNullableFormBuilder,
   ReactiveFormsModule,
+  Validators,
 } from '@angular/forms';
-import { ErrorStateMatcher } from '@angular/material/core';
 import {
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -25,25 +29,22 @@ import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { Expenses } from '../../models/expenses';
 
-/** Error when invalid control is dirty, touched, or submitted. */
-export class MyErrorStateMatcher implements ErrorStateMatcher {
-  isErrorState(
-    control: UntypedFormControl | null,
-    form: FormGroupDirective | NgForm | null,
-  ): boolean {
-    const isSubmitted = form && form.submitted;
-    return !!(
-      control &&
-      control.invalid &&
-      (control.dirty || control.touched || isSubmitted)
-    );
-  }
+export interface EditExpenseDialogData {
+  unitId?: string;
+  expensesId?: string;
 }
+
+type EditExpenseForm = FormGroup<{
+  amount: FormControl<string>;
+  description: FormControl<string>;
+  encodedBy: FormControl<string>;
+}>;
 
 @Component({
   selector: 'app-edit-expenses',
   templateUrl: './edit-expenses.component.html',
   styleUrls: ['./edit-expenses.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatDialogModule,
     FormsModule,
@@ -56,20 +57,25 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 })
 export class EditExpensesComponent implements OnInit {
   private readonly api = inject(ApiService);
-  private readonly formBuilder = inject(UntypedFormBuilder);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly dialogRef = inject(MatDialogRef<EditExpensesComponent>);
   readonly snackBar = inject(MatSnackBar);
-  readonly data = inject<any>(MAT_DIALOG_DATA);
+  readonly data = inject<EditExpenseDialogData>(MAT_DIALOG_DATA);
 
   readonly isLoadingResults = signal(false);
 
-  socket = io(environment.apiUrl);
-  salesForm!: UntypedFormGroup;
+  private readonly socket = io(environment.apiUrl);
+
+  readonly salesForm: EditExpenseForm = this.formBuilder.group({
+    amount: this.formBuilder.control('', Validators.required),
+    description: this.formBuilder.control('', Validators.required),
+    encodedBy: this.formBuilder.control('', Validators.required),
+  });
+
   unitId = '';
   expensesId = '';
-  matcher = new MyErrorStateMatcher();
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
@@ -79,25 +85,22 @@ export class EditExpensesComponent implements OnInit {
     this.unitId = this.data?.unitId ?? '';
     this.expensesId = this.data?.expensesId ?? '';
 
-    this.salesForm = this.formBuilder.group({
-      amount: [null, Validators.required],
-      description: [null, Validators.required],
-      encodedBy: [null, Validators.required],
-    });
-
     if (this.expensesId) {
       this.getExpensesById(this.expensesId);
     }
   }
 
-  getExpensesById(id: string) {
+  getExpensesById(id: string): void {
     this.isLoadingResults.set(true);
     this.api.getExpensesById(id).subscribe({
-      next: (expenseData: any) => {
+      next: (expenseData: Expenses) => {
         this.salesForm.patchValue({
-          amount: expenseData.amount,
-          description: expenseData.description,
-          encodedBy: expenseData.encodedBy,
+          amount:
+            expenseData.amount !== undefined && expenseData.amount !== null
+              ? String(expenseData.amount)
+              : '',
+          description: expenseData.description ?? '',
+          encodedBy: expenseData.encodedBy ?? '',
         });
         this.isLoadingResults.set(false);
       },
@@ -111,23 +114,33 @@ export class EditExpensesComponent implements OnInit {
     });
   }
 
-  onFormSubmit() {
+  onFormSubmit(): void {
     if (this.salesForm.invalid) {
       this.salesForm.markAllAsTouched();
       return;
     }
 
     this.isLoadingResults.set(true);
-    const raw = this.salesForm.value;
+    const raw = this.salesForm.getRawValue();
+    const numericAmount = Number(raw.amount);
+
+    if (Number.isNaN(numericAmount)) {
+      this.isLoadingResults.set(false);
+      this.snackBar.open('Please enter a valid amount', 'Close', {
+        duration: 3000,
+      });
+      return;
+    }
+
     const payload = Object.assign(new Expenses(), {
-      amount: Number(raw.amount),
-      description: raw.description,
-      encodedBy: raw.encodedBy,
+      amount: numericAmount,
+      description: raw.description.trim(),
+      encodedBy: raw.encodedBy.trim(),
       unitCode: this.unitId,
     });
 
     this.api.updateExpenses(this.expensesId, payload).subscribe({
-      next: (res: any) => {
+      next: (res: Expenses) => {
         this.isLoadingResults.set(false);
         this.socket.emit('update-data', res);
         this.snackBar.open('Expenses updated successfully', 'Close', {
