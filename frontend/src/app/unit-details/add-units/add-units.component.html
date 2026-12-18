@@ -4,11 +4,7 @@
     <mat-dialog-content>
       <mat-form-field class="full-width mb-16" appearance="outline">
         <mat-label>Unit Code</mat-label>
-        <input
-          matInput
-          formControlName="unitCode"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="unitCode" />
         @if (salesForm.get("unitCode")?.hasError("required")) {
           <mat-error>Please enter Unit Code</mat-error>
         }
@@ -19,31 +15,19 @@
 
       <mat-form-field class="full-width mb-16" appearance="outline">
         <mat-label>Make and Model</mat-label>
-        <input
-          matInput
-          formControlName="makeAndModel"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="makeAndModel" />
         <mat-error>Please enter Make and Model</mat-error>
       </mat-form-field>
 
       <mat-form-field class="full-width mb-16" appearance="outline">
         <mat-label>Body Type</mat-label>
-        <input
-          matInput
-          formControlName="bodyType"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="bodyType" />
         <mat-error>Please enter Body Type</mat-error>
       </mat-form-field>
 
       <mat-form-field class="full-width mb-16" appearance="outline">
         <mat-label>Chasis Code</mat-label>
-        <input
-          matInput
-          formControlName="chasisCode"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="chasisCode" />
         <mat-error>Please enter Chasis Code</mat-error>
       </mat-form-field>
 

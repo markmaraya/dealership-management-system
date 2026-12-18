@@ -8,10 +8,11 @@
         <input
           matInput
           formControlName="unitCode"
-          [errorStateMatcher]="matcher"
           (focus)="onFocusUnitCode()"
         />
-        <mat-error>Please enter Unit Code</mat-error>
+        @if (salesForm.get("unitCode")?.hasError("required")) {
+          <mat-error>Please enter Unit Code</mat-error>
+        }
         @if (unitCodeExist) {
           <mat-error>Unit Code already exist</mat-error>
         }
@@ -19,37 +20,25 @@
 
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Make and Model</mat-label>
-        <input
-          matInput
-          formControlName="makeAndModel"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="makeAndModel" />
         <mat-error>Please enter Make and Model</mat-error>
       </mat-form-field>
 
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Body Type</mat-label>
-        <input
-          matInput
-          formControlName="bodyType"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="bodyType" />
         <mat-error>Please enter Body Type</mat-error>
       </mat-form-field>
 
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Chasis Code</mat-label>
-        <input
-          matInput
-          formControlName="chasisCode"
-          [errorStateMatcher]="matcher"
-        />
+        <input matInput formControlName="chasisCode" />
         <mat-error>Please enter Chasis Code</mat-error>
       </mat-form-field>
 
       <mat-form-field class="full-width" appearance="outline">
         <mat-label>Status</mat-label>
-        <mat-select formControlName="status" [errorStateMatcher]="matcher">
+        <mat-select formControlName="status">
           <mat-option value="Available">Available</mat-option>
           <mat-option value="Sold">Sold</mat-option>
         </mat-select>

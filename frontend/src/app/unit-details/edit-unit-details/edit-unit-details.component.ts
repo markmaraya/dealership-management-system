@@ -1,20 +1,26 @@
 import { environment } from '../../../environments/environment';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  inject,
+  signal,
+} from '@angular/core';
 import { io } from 'socket.io-client';
 import { Router } from '@angular/router';
 import { ApiService } from '../../api.service';
 import {
-  UntypedFormControl,
-  FormGroupDirective,
-  UntypedFormBuilder,
-  UntypedFormGroup,
-  NgForm,
-  Validators,
   AbstractControl,
+  FormControl,
+  FormGroup,
   FormsModule,
+  NonNullableFormBuilder,
   ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
 } from '@angular/forms';
-import { ErrorStateMatcher, MatOptionModule } from '@angular/material/core';
+import { MatOptionModule } from '@angular/material/core';
 import {
   MatDialogRef,
   MAT_DIALOG_DATA,
@@ -26,27 +32,33 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatInputModule } from '@angular/material/input';
 import { MatFormFieldModule } from '@angular/material/form-field';
+import { Expenses } from '../../models/expenses';
 import { Gallery } from '../../models/gallery';
+import { Units } from '../../models/units';
 
-/** Error when invalid control is dirty, touched, or submitted. */
-export class MyErrorStateMatcher implements ErrorStateMatcher {
-  isErrorState(
-    control: UntypedFormControl | null,
-    form: FormGroupDirective | NgForm | null,
-  ): boolean {
-    const isSubmitted = form && form.submitted;
-    return !!(
-      control &&
-      control.invalid &&
-      (control.dirty || control.touched || isSubmitted)
-    );
-  }
+export interface EditUnitDialogData {
+  _id?: string;
 }
+
+type EditUnitForm = FormGroup<{
+  unitCode: FormControl<string>;
+  makeAndModel: FormControl<string>;
+  bodyType: FormControl<string>;
+  chasisCode: FormControl<string>;
+  status: FormControl<string>;
+  expenses: FormControl<Expenses | null>;
+  imageFile: FormControl<File | null>;
+}>;
+
+type UpdateUnitPayload = Omit<Partial<Units>, 'imageFile'> & {
+  imageFile?: File;
+};
 
 @Component({
   selector: 'app-edit-unit-details',
   templateUrl: './edit-unit-details.component.html',
   styleUrls: ['./edit-unit-details.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     MatDialogModule,
     FormsModule,
@@ -62,34 +74,36 @@ export class MyErrorStateMatcher implements ErrorStateMatcher {
 export class EditUnitDetailsComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly api = inject(ApiService);
-  private readonly formBuilder = inject(UntypedFormBuilder);
+  private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly dialogRef = inject(MatDialogRef<EditUnitDetailsComponent>);
   readonly snackBar = inject(MatSnackBar);
-  readonly data = inject<any>(MAT_DIALOG_DATA);
+  readonly data = inject<EditUnitDialogData>(MAT_DIALOG_DATA);
 
   readonly isLoadingResults = signal(false);
 
-  socket = io(environment.apiUrl);
-  salesForm!: UntypedFormGroup;
+  private readonly socket = io(environment.apiUrl);
+
+  readonly salesForm: EditUnitForm = this.formBuilder.group({
+    unitCode: this.formBuilder.control('', Validators.required),
+    makeAndModel: this.formBuilder.control('', Validators.required),
+    bodyType: this.formBuilder.control('', Validators.required),
+    chasisCode: this.formBuilder.control('', Validators.required),
+    status: this.formBuilder.control('available', Validators.required),
+    expenses: this.formBuilder.control<Expenses | null>(null),
+    imageFile: this.formBuilder.control<File | null>(
+      null,
+      this.imageFileValidator,
+    ),
+  });
+
   _id = '';
   unitCodeExist = false;
-  matcher = new MyErrorStateMatcher();
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
       this.socket.disconnect();
-    });
-
-    this.salesForm = this.formBuilder.group({
-      unitCode: [null, Validators.required],
-      makeAndModel: [null, Validators.required],
-      bodyType: [null, Validators.required],
-      chasisCode: [null, Validators.required],
-      status: [null, Validators.required],
-      expenses: [null],
-      imageFile: [null, [this.imageFileValidator]],
     });
 
     this._id = this.data?._id ?? '';
@@ -98,23 +112,23 @@ export class EditUnitDetailsComponent implements OnInit {
     }
   }
 
-  getUnitsById(id: string) {
+  getUnitsById(id: string): void {
     this.isLoadingResults.set(true);
     this.api.getUnitsById(id).subscribe({
-      next: (unitData: any) => {
-        this._id = unitData._id ?? id;
+      next: (unitData: Units & { _id?: string }) => {
+        this._id = unitData._id ?? unitData.id ?? id;
         this.salesForm.patchValue({
-          unitCode: unitData.unitCode,
-          makeAndModel: unitData.makeAndModel,
-          bodyType: unitData.bodyType,
-          chasisCode: unitData.chasisCode,
-          status: unitData.status || null,
+          unitCode: unitData.unitCode ?? '',
+          makeAndModel: unitData.makeAndModel ?? '',
+          bodyType: unitData.bodyType ?? '',
+          chasisCode: unitData.chasisCode ?? '',
+          status: unitData.status || 'available',
           expenses: null,
           imageFile: null,
         });
         this.isLoadingResults.set(false);
       },
-      error: (err: any) => {
+      error: (err: unknown) => {
         console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Failed to load unit details', 'Close', {
@@ -124,37 +138,40 @@ export class EditUnitDetailsComponent implements OnInit {
     });
   }
 
-  onFormSubmit() {
+  onFormSubmit(): void {
     if (this.salesForm.invalid) {
       this.salesForm.markAllAsTouched();
       return;
     }
 
     this.isLoadingResults.set(true);
-    const raw = this.salesForm.value;
-    const payload: any = {
-      unitCode: raw.unitCode,
-      makeAndModel: raw.makeAndModel,
-      bodyType: raw.bodyType,
-      chasisCode: raw.chasisCode,
+    const raw = this.salesForm.getRawValue();
+    const payload: UpdateUnitPayload = {
+      unitCode: raw.unitCode.trim(),
+      makeAndModel: raw.makeAndModel.trim(),
+      bodyType: raw.bodyType.trim(),
+      chasisCode: raw.chasisCode.trim(),
       status: raw.status,
-      expenses: raw.expenses,
+      expenses: raw.expenses ?? undefined,
     };
 
-    if (raw.imageFile instanceof File) {
+    if (raw.imageFile) {
       payload.imageFile = raw.imageFile;
     }
 
     this.saveUnitUpdate(payload, raw.imageFile);
   }
 
-  private saveUnitUpdate(payload: any, selectedFile: unknown) {
-    this.api.updateUnits(this._id, payload).subscribe({
-      next: (res: any) => {
-        const unitId = res?._id ?? this._id;
+  private saveUnitUpdate(
+    payload: UpdateUnitPayload,
+    selectedFile: File | null,
+  ): void {
+    this.api.updateUnits(this._id, payload as unknown as Units).subscribe({
+      next: (res: Units & { _id?: string }) => {
+        const unitId = res?._id ?? res?.id ?? this._id;
         this.socket.emit('update-data', res);
 
-        if (selectedFile instanceof File) {
+        if (selectedFile) {
           this.saveImageFile(unitId, selectedFile);
           return;
         }
@@ -165,7 +182,7 @@ export class EditUnitDetailsComponent implements OnInit {
         });
         this.dialogRef.close(true);
       },
-      error: (err: any) => {
+      error: (err: unknown) => {
         console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Error updating unit details', 'Close', {
@@ -175,19 +192,22 @@ export class EditUnitDetailsComponent implements OnInit {
     });
   }
 
-  onFocusUnitCode() {
+  onFocusUnitCode(): void {
     this.unitCodeExist = false;
   }
 
-  onFileSelected(event: Event) {
+  onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0] ?? null;
 
-    this.salesForm.patchValue({ imageFile: file });
-    this.salesForm.get('imageFile')?.markAsDirty();
+    this.salesForm.controls.imageFile.setValue(file);
+    this.salesForm.controls.imageFile.markAsDirty();
+    this.salesForm.controls.imageFile.updateValueAndValidity();
   }
 
-  private imageFileValidator(control: AbstractControl) {
+  private imageFileValidator(
+    control: AbstractControl<File | null>,
+  ): ValidationErrors | null {
     const file = control.value;
     if (!(file instanceof File)) {
       return null;
@@ -199,7 +219,7 @@ export class EditUnitDetailsComponent implements OnInit {
     return null;
   }
 
-  private saveImageFile(unitId: string, file: File) {
+  private saveImageFile(unitId: string, file: File): void {
     const galleryMeta = {
       id: '',
       imageUrl: '',
@@ -208,7 +228,7 @@ export class EditUnitDetailsComponent implements OnInit {
     } as Gallery;
 
     this.api.addGallery(galleryMeta, file, unitId).subscribe({
-      next: (res: any) => {
+      next: (res: { body?: { _id?: string } } | null) => {
         this.isLoadingResults.set(false);
         this.snackBar.open('Unit details updated successfully', 'Close', {
           duration: 5000,
@@ -220,7 +240,7 @@ export class EditUnitDetailsComponent implements OnInit {
         }
         this.dialogRef.close(true);
       },
-      error: (err: any) => {
+      error: (err: unknown) => {
         console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Unit saved, but image upload failed', 'Close', {
