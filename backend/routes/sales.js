@@ -1,101 +1,187 @@
-var express = require("express");
-var router = express.Router();
-var Units = require("../models/Units.js");
-var Expenses = require("../models/Expenses.js");
+const express = require("express");
+const router = express.Router();
+const Units = require("../models/Units.js");
+const Expenses = require("../models/Expenses.js");
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function normalizeUnitCode(value) {
+  return String(value ?? "")
+    .trim()
+    .toUpperCase();
+}
+
+function isDuplicateKeyError(err) {
+  return Boolean(
+    err &&
+    (err.code === 11000 ||
+      (err.cause && err.cause.code === 11000) ||
+      (typeof err.message === "string" && err.message.includes("E11000"))),
+  );
+}
 
 // list data
-router.get("/", function (req, res) {
-  Units.find(function (err, units) {
-    if (err) return next(err);
-    res.json(units);
-  });
-});
-
-// get data by id
-router.get("/:id", function (req, res, next) {
-  Units.findById(req.params.id, function (err, units) {
-    if (err) return next(err);
-    res.json(units);
-  });
+router.get("/", async function (req, res, next) {
+  try {
+    const units = await Units.find().exec();
+    return res.json(units);
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // get data by unitCode
-router.get("/unitCode/:unitCode", function (req, res, next) {
-  Units.find({ unitCode: req.params.unitCode }, function (err, units) {
-    if (err) return next(err);
-    res.json(units);
-  });
+router.get("/unitCode/:unitCode", async function (req, res, next) {
+  try {
+    const normalized = String(req.params.unitCode ?? "").trim();
+    if (!normalized) {
+      return res.json([]);
+    }
+
+    const units = await Units.find({
+      unitCode: new RegExp(`^${escapeRegex(normalized)}$`, "i"),
+    }).exec();
+
+    return res.json(units);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+// get data by id
+router.get("/:id", async function (req, res, next) {
+  try {
+    const unit = await Units.findById(req.params.id).exec();
+    if (!unit) {
+      return res.status(404).json({ message: "Unit not found" });
+    }
+    return res.json(unit);
+  } catch (err) {
+    return next(err);
+  }
 });
 
 // post data
-router.post("/", function (req, res, next) {
-  Units.create(req.body, function (err, sales) {
-    if (err) {
-      console.log(err);
-      return next(err);
+router.post("/", async function (req, res, next) {
+  try {
+    const payload = { ...req.body };
+    if (typeof payload.unitCode === "string") {
+      payload.unitCode = normalizeUnitCode(payload.unitCode);
     }
-    res.json(sales);
-  });
+
+    const created = await Units.create(payload);
+    return res.status(201).json(created);
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      return res.status(409).json({ message: "Unit code already exists" });
+    }
+    console.error(err);
+    return next(err);
+  }
 });
 
 // put data
-router.put("/:id", function (req, res, next) {
-  Units.findByIdAndUpdate(req.params.id, req.body, function (err, units) {
-    if (err) {
-      console.log(err);
-      return next(err);
+router.put("/:id", async function (req, res, next) {
+  try {
+    const payload = { ...req.body };
+    if (typeof payload.unitCode === "string") {
+      payload.unitCode = normalizeUnitCode(payload.unitCode);
     }
-    res.json(units);
-  });
+
+    const updated = await Units.findByIdAndUpdate(req.params.id, payload, {
+      new: true,
+      runValidators: true,
+    }).exec();
+
+    if (!updated) {
+      return res.status(404).json({ message: "Unit not found" });
+    }
+    return res.json(updated);
+  } catch (err) {
+    if (isDuplicateKeyError(err)) {
+      return res.status(409).json({ message: "Unit code already exists" });
+    }
+    console.error(err);
+    return next(err);
+  }
 });
 
 // delete data by id
-router.delete("/:id", function (req, res, next) {
-  Units.findByIdAndRemove(req.params.id, req.body, function (err, units) {
-    if (err) return next(err);
-    res.json(units);
-  });
-});
-
-router.get("/expenses/:unitCode", function (req, res) {
-  Expenses.find({ unitCode: req.params.unitCode }, function (err, expenses) {
-    if (err) return next(err);
-    res.json(expenses);
-  });
-});
-
-router.get("/expenses/id/:id", function (req, res) {
-  Expenses.findById(req.params.id, function (err, expenses) {
-    if (err) return next(err);
-    res.json(expenses);
-  });
-});
-
-router.post("/expenses", function (req, res, next) {
-  Expenses.create(req.body, function (err, expenses) {
-    if (err) {
-      console.log(err);
-      return next(err);
+router.delete("/:id", async function (req, res, next) {
+  try {
+    const deleted = await Units.findByIdAndDelete(req.params.id).exec();
+    if (!deleted) {
+      return res.status(404).json({ message: "Unit not found" });
     }
-    res.json(expenses);
-  });
+    return res.json(deleted);
+  } catch (err) {
+    return next(err);
+  }
 });
 
-router.put("/expenses/:id", function (req, res, next) {
-  Expenses.findByIdAndUpdate(req.params.id, req.body, function (err, expenses) {
-    if (err) {
-      console.log(err);
-      return next(err);
+// Expenses
+
+router.get("/expenses/:unitCode", async function (req, res, next) {
+  try {
+    const expenses = await Expenses.find({
+      unitCode: req.params.unitCode,
+    }).exec();
+    return res.json(expenses);
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.get("/expenses/id/:id", async function (req, res, next) {
+  try {
+    const expense = await Expenses.findById(req.params.id).exec();
+    if (!expense) {
+      return res.status(404).json({ message: "Expense not found" });
     }
-    res.json(expenses);
-  });
+    return res.json(expense);
+  } catch (err) {
+    return next(err);
+  }
 });
 
-router.delete("/expenses/:id", function (req, res, next) {
-  Expenses.findByIdAndRemove(req.params.id, req.body, function (err, expenses) {
-    if (err) return next(err);
-    res.json(expenses);
-  });
+router.post("/expenses", async function (req, res, next) {
+  try {
+    const created = await Expenses.create(req.body);
+    return res.status(201).json(created);
+  } catch (err) {
+    console.error(err);
+    return next(err);
+  }
+});
+
+router.put("/expenses/:id", async function (req, res, next) {
+  try {
+    const updated = await Expenses.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    }).exec();
+    if (!updated) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+    return res.json(updated);
+  } catch (err) {
+    console.error(err);
+    return next(err);
+  }
+});
+
+router.delete("/expenses/:id", async function (req, res, next) {
+  try {
+    const deleted = await Expenses.findByIdAndDelete(req.params.id).exec();
+    if (!deleted) {
+      return res.status(404).json({ message: "Expense not found" });
+    }
+    return res.json(deleted);
+  } catch (err) {
+    return next(err);
+  }
 });
 
 module.exports = router;

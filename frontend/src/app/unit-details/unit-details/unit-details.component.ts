@@ -1,5 +1,6 @@
 import { environment } from '../../../environments/environment';
 import {
+  ChangeDetectionStrategy,
   Component,
   DestroyRef,
   OnInit,
@@ -12,6 +13,8 @@ import {
 } from '@angular/core';
 import { io } from 'socket.io-client';
 import { Router, RouterLink } from '@angular/router';
+import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 import { Clipboard } from '@angular/cdk/clipboard';
 import { DatePipe, DecimalPipe } from '@angular/common';
@@ -43,6 +46,7 @@ import { NgxPrintDirective } from 'ngx-print';
   selector: 'app-unit-details',
   templateUrl: './unit-details.component.html',
   styleUrls: ['./unit-details.component.scss'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   providers: [DatePipe],
   imports: [
     MatCardModule,
@@ -77,25 +81,30 @@ export class UnitDetailsComponent implements OnInit {
   readonly id = input<string>('');
   readonly imgId = input<string | undefined>(undefined);
 
-  socket = io(environment.apiUrl);
+  private readonly socket = io(environment.apiUrl);
 
-  gallery: Gallery = { id: '', imageUrl: '', uploaded: null, unitCode: '' };
-  displayedColumns: string[] = [
+  readonly gallery: Gallery = {
+    id: '',
+    imageUrl: '',
+    uploaded: null,
+    unitCode: '',
+  };
+  readonly displayedColumns: string[] = [
     'amount',
     'description',
     'encodedBy',
     'dateEncoded',
     'actions',
   ];
-  printDisplayedColumns: string[] = [
+  readonly printDisplayedColumns: string[] = [
     'amount',
     'description',
     'encodedBy',
     'dateEncoded',
   ];
-  environmentApiUrl = environment.apiUrl;
+  readonly environmentApiUrl = environment.apiUrl;
 
-  units = signal<Units>({
+  readonly units = signal<Units>({
     id: '',
     unitCode: '',
     makeAndModel: '',
@@ -105,13 +114,11 @@ export class UnitDetailsComponent implements OnInit {
     expenses: [],
     imageFile: this.gallery,
   });
-  isLoadingResults = signal(false);
-  showExpenses = computed(() => this.units().expenses?.length ?? 0);
+  readonly isLoadingResults = signal(false);
+  readonly showExpenses = computed(() => this.units().expenses?.length ?? 0);
 
   readonly total = computed(() => {
-    const unit = this.units();
-    const expenses = unit?.expenses;
-
+    const expenses = this.units()?.expenses;
     if (!Array.isArray(expenses)) {
       return 0;
     }
@@ -154,7 +161,7 @@ export class UnitDetailsComponent implements OnInit {
     });
   }
 
-  getUnitsDetails(id: string, imgId?: string) {
+  getUnitsDetails(id: string, imgId?: string): void {
     const request$ = this.api.getUnitsById(id, imgId);
     if (!request$) {
       console.error('getUnitsById returned undefined', { id, imgId });
@@ -163,15 +170,16 @@ export class UnitDetailsComponent implements OnInit {
     }
 
     this.isLoadingResults.set(true);
-    request$.subscribe({
-      next: (data: any) => {
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (data: unknown) => {
+        const unitData = (data ?? {}) as Partial<Units>;
         this.units.set({
-          ...data,
-          expenses: Array.isArray(data?.expenses) ? data.expenses : [],
+          ...(unitData as Units),
+          expenses: Array.isArray(unitData.expenses) ? unitData.expenses : [],
         });
         this.getExpenses(id);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error(err);
         this.isLoadingResults.set(false);
         this.snackBar.open('Failed to load unit details', 'Close', {
@@ -181,32 +189,49 @@ export class UnitDetailsComponent implements OnInit {
     });
   }
 
-  deleteUnits(id: any) {
+  deleteUnits(id: string): void {
     this.isLoadingResults.set(true);
-    this.api.deleteUnits(id).subscribe({
-      next: (res) => {
-        this.isLoadingResults.set(false);
-        this.snackBar.open(
-          `Unit ${res.unitCode} removed successfully`,
-          'Close',
-          { duration: 5000 },
-        );
-        this.router.navigate(
-          res.status?.toLocaleLowerCase() === 'sold'
-            ? ['/units/sold-units']
-            : ['/units/available-units'],
-          { queryParamsHandling: 'preserve' },
-        );
-      },
-      error: (err) => {
-        console.error(err);
-        this.isLoadingResults.set(false);
-        this.snackBar.open('Error removing unit', 'Close', { duration: 3000 });
-      },
-    });
+    this.api
+      .deleteUnits(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.isLoadingResults.set(false);
+          if (!res) {
+            this.navigateAfterMissingUnit();
+            return;
+          }
+
+          this.socket.emit('update-data', res);
+          this.snackBar.open(
+            `Unit ${res.unitCode} removed successfully`,
+            'Close',
+            { duration: 5000 },
+          );
+          this.router.navigate(
+            res.status?.toLocaleLowerCase() === 'sold'
+              ? ['/units/sold-units']
+              : ['/units/available-units'],
+            { queryParamsHandling: 'preserve' },
+          );
+        },
+        error: (err: unknown) => {
+          console.error(err);
+          this.isLoadingResults.set(false);
+
+          if (err instanceof HttpErrorResponse && err.status === 404) {
+            this.navigateAfterMissingUnit();
+            return;
+          }
+
+          this.snackBar.open('Error removing unit', 'Close', {
+            duration: 3000,
+          });
+        },
+      });
   }
 
-  getExpenses(id: string) {
+  getExpenses(id: string): void {
     const request$ = this.api.getExpensesByUnitCode(id);
     if (!request$) {
       console.error('getExpensesByUnitCode returned undefined', { id });
@@ -215,15 +240,15 @@ export class UnitDetailsComponent implements OnInit {
       return;
     }
 
-    request$.subscribe({
-      next: (res: any) => {
+    request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (res: unknown) => {
         this.units.update((current) => ({
           ...current,
           expenses: Array.isArray(res) ? res : [],
         }));
         this.isLoadingResults.set(false);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         console.error(err);
         this.units.update((current) => ({
           ...current,
@@ -234,51 +259,61 @@ export class UnitDetailsComponent implements OnInit {
     });
   }
 
-  openAddExpensesDialog(id: any, unitCode: string) {
+  openAddExpensesDialog(id: string, unitCode: string): void {
     const dialogRef = this.dialog.open(AddExpensesComponent, {
       data: {
         _id: id,
-        unitCode: unitCode,
+        unitCode,
       },
     });
 
-    dialogRef.afterClosed().subscribe((added) => {
-      if (added) {
-        const unitId = String(id ?? this.id() ?? '');
-        if (unitId) {
-          this.getExpenses(unitId);
+    dialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((added) => {
+        if (added) {
+          const unitId = id || this.id();
+          if (unitId) {
+            this.getExpenses(unitId);
+          }
         }
-      }
-    });
+      });
   }
 
-  openEditUnitDialog(id: string) {
+  openEditUnitDialog(id: string): void {
     const dialogRef = this.dialog.open(EditUnitDetailsComponent, {
       data: { _id: id },
     });
 
-    dialogRef.afterClosed().subscribe((updated) => {
-      if (updated) {
-        this.getUnitsDetails(id, this.imgId());
-      }
-    });
+    dialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((updated) => {
+        if (updated) {
+          this.getUnitsDetails(id, this.imgId());
+        }
+      });
   }
 
-  openDeleteUnitDialog(id: any) {
+  openDeleteUnitDialog(id: string): void {
     const confirmDialog = this.dialog.open(ConfirmationDialogComponent, {
       data: {
         title: 'Confirm Remove Unit',
         message: `Are you sure you want to remove unit ${this.units().unitCode}?`,
       },
     });
-    confirmDialog.afterClosed().subscribe((result) => {
-      if (result === true) {
-        this.deleteUnits(id);
-      }
-    });
+
+    confirmDialog
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        if (result === true) {
+          this.deleteUnits(id);
+        }
+      });
   }
 
-  openEditExpensesDialog(unitId: string, expenseId: string) {
+  openEditExpensesDialog(unitId: string, expenseId: string): void {
     const dialogRef = this.dialog.open(EditExpensesComponent, {
       data: {
         unitId,
@@ -286,58 +321,72 @@ export class UnitDetailsComponent implements OnInit {
       },
     });
 
-    dialogRef.afterClosed().subscribe((updated) => {
-      if (updated) {
-        const targetUnitId = String(unitId ?? this.id() ?? '');
-        if (targetUnitId) {
-          this.getExpenses(targetUnitId);
+    dialogRef
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((updated) => {
+        if (updated) {
+          const targetUnitId = unitId || this.id();
+          if (targetUnitId) {
+            this.getExpenses(targetUnitId);
+          }
         }
-      }
-    });
+      });
   }
 
-  openDialogDeleteExpenses(id: any) {
+  openDialogDeleteExpenses(id: string): void {
     const confirmDialog = this.dialog.open(ConfirmationDialogComponent, {
       data: {
         title: 'Confirm Remove Expenses',
         message: 'Are you sure you want to remove this expense?',
       },
     });
-    confirmDialog.afterClosed().subscribe((result) => {
-      if (result === true) {
-        this.deleteExpenses(id);
-      }
-    });
+
+    confirmDialog
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((result) => {
+        if (result === true) {
+          this.deleteExpenses(id);
+        }
+      });
   }
 
-  openImagePreviewDialog(id: any) {
+  openImagePreviewDialog(id: string | undefined): void {
+    if (!id) {
+      return;
+    }
+
     this.dialog.open(ImagePreviewDialogComponent, {
       data: { _id: id },
     });
   }
 
-  deleteExpenses(id: any) {
+  deleteExpenses(id: string): void {
     this.isLoadingResults.set(true);
-    this.api.deleteExpenses(id).subscribe({
-      next: (res) => {
-        this.isLoadingResults.set(false);
-        this.socket.emit('update-data', res);
-        this.snackBar.open('Expenses removed successfully', 'Close', {
-          duration: 5000,
-        });
-        const unitId = this.id();
-        if (unitId) {
-          this.getExpenses(unitId);
-        }
-      },
-      error: (err) => {
-        console.error(err);
-        this.isLoadingResults.set(false);
-        this.snackBar.open('Error removing expenses', 'Close', {
-          duration: 3000,
-        });
-      },
-    });
+    this.api
+      .deleteExpenses(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (res) => {
+          this.isLoadingResults.set(false);
+          this.socket.emit('update-data', res);
+          this.snackBar.open('Expenses removed successfully', 'Close', {
+            duration: 5000,
+          });
+          const unitId = this.id();
+          if (unitId) {
+            this.getExpenses(unitId);
+          }
+        },
+        error: (err: unknown) => {
+          console.error(err);
+          this.isLoadingResults.set(false);
+          this.snackBar.open('Error removing expenses', 'Close', {
+            duration: 3000,
+          });
+        },
+      });
   }
 
   copyToClipboard(
@@ -345,7 +394,7 @@ export class UnitDetailsComponent implements OnInit {
     description: string,
     encodedBy: string,
     dateEncoded: string,
-  ) {
+  ): void {
     const formattedAmount = String(amount ?? '').toUpperCase();
     const formattedDescription = String(description ?? '').toUpperCase();
     const formattedEncodedBy = String(encodedBy ?? '').toUpperCase();
@@ -356,5 +405,14 @@ export class UnitDetailsComponent implements OnInit {
     this.clipboard.copy(
       `${formattedAmount} ${formattedDescription} ${formattedEncodedBy} ${formattedDate}`.trim(),
     );
+  }
+
+  private navigateAfterMissingUnit(): void {
+    this.snackBar.open('Unit was already removed', 'Close', {
+      duration: 3000,
+    });
+    this.router.navigate(['/units/available-units'], {
+      queryParamsHandling: 'preserve',
+    });
   }
 }

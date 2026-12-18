@@ -7,6 +7,7 @@
 var app = require("../app");
 var debug = require("debug")("sales-report:server");
 var http = require("http");
+var socketIO = require("socket.io");
 
 /**
  * Get port from environment and store in Express.
@@ -16,16 +17,25 @@ var port = normalizePort(process.env.PORT || "3000");
 app.set("port", port);
 
 /**
- * Create HTTP server.
+ * Create HTTP server and attach Socket.IO.
  */
 
 var server = http.createServer(app);
-var socketIO = require("socket.io");
+var corsOrigin = process.env.SOCKET_CORS_ORIGIN || "*";
+var io = createSocketServer(server, corsOrigin);
 
-var io = socketIO(server);
+app.set("io", io);
 
 io.on("connection", (socket) => {
-  console.log("A user is connected");
+  debug("Socket connected: %s", socket.id);
+
+  socket.on("update-data", (payload) => {
+    io.emit("update-data", payload);
+  });
+
+  socket.on("disconnect", (reason) => {
+    debug("Socket disconnected (%s): %s", socket.id, reason);
+  });
 });
 
 /**
@@ -35,6 +45,41 @@ io.on("connection", (socket) => {
 server.listen(port);
 server.on("error", onError);
 server.on("listening", onListening);
+
+/**
+ * Initialize Socket.IO across v2 and v3/v4+ APIs.
+ */
+
+function createSocketServer(httpServer, origin) {
+  var majorVersion = getMajorVersion(socketIO.version);
+
+  if (majorVersion !== null && majorVersion < 3) {
+    var v2Io = socketIO(httpServer);
+    if (typeof v2Io.origins === "function") {
+      v2Io.origins(origin === "*" ? "*:*" : origin);
+    }
+    return v2Io;
+  }
+
+  return socketIO(httpServer, {
+    cors: {
+      origin: origin,
+      methods: ["GET", "POST"],
+    },
+  });
+}
+
+/**
+ * Parse major version from a semver string.
+ */
+
+function getMajorVersion(version) {
+  if (!version || typeof version !== "string") {
+    return null;
+  }
+  var major = parseInt(version.split(".")[0], 10);
+  return isNaN(major) ? null : major;
+}
 
 /**
  * Normalize a port into a number, string, or false.

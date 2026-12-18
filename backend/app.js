@@ -1,4 +1,4 @@
-require('dotenv').config();
+require("dotenv").config();
 
 const express = require("express");
 const path = require("path");
@@ -7,15 +7,21 @@ const logger = require("morgan");
 const mongoose = require("mongoose");
 const cors = require("cors");
 
-mongoose
-  .connect("mongodb://localhost/units-report", {
-    promiseLibrary: require("bluebird"),
-    useNewUrlParser: true,
-    useUnifiedTopology: true,
-    useCreateIndex: true,
-  })
-  .then(() => console.log("connection successful"))
-  .catch((err) => console.error(err));
+const mongoUri = process.env.MONGODB_URI || "mongodb://localhost/units-report";
+
+mongoose.connect(mongoUri, {
+  useNewUrlParser: true,
+  useUnifiedTopology: true,
+  useCreateIndex: true,
+});
+
+mongoose.connection.on("error", (err) => {
+  console.error("MongoDB connection error:", err);
+});
+
+mongoose.connection.on("disconnected", () => {
+  console.warn("MongoDB disconnected");
+});
 
 const indexRouter = require("./routes/index");
 const usersRouter = require("./routes/users");
@@ -36,6 +42,16 @@ app.use("/users", usersRouter);
 app.use("/api", salesRouter);
 app.use("/gallery", galleryRouter);
 
-const PORT = process.env.PORT || 4000;
+app.use((err, req, res, next) => {
+  if (err && err.name === "CastError") {
+    return res.status(400).json({ message: "Invalid identifier format" });
+  }
+
+  const status = err.status || err.statusCode || 500;
+  console.error(err);
+  return res.status(status).json({
+    message: err.message || "Internal server error",
+  });
+});
 
 module.exports = app;
