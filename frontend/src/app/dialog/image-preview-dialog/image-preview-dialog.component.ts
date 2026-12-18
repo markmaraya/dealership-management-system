@@ -5,42 +5,58 @@ import {
   MAT_DIALOG_DATA,
   MatDialogModule,
 } from '@angular/material/dialog';
+import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { ApiService } from '../../api.service';
 import { Gallery } from '../../models/gallery';
 
 import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 
+export interface ImagePreviewDialogData {
+  _id?: string;
+}
+
 @Component({
   selector: 'app-image-preview-dialog',
   templateUrl: './image-preview-dialog.component.html',
   styleUrls: ['./image-preview-dialog.component.scss'],
-  imports: [MatButtonModule, MatDialogModule, MatIconModule],
+  imports: [MatButtonModule, MatDialogModule, MatIconModule, MatSnackBarModule],
 })
 export class ImagePreviewDialogComponent implements OnInit {
-  _id!: string;
-  environmentApiUrl = environment.apiUrl;
-  public data = inject<any>(MAT_DIALOG_DATA);
+  private readonly api = inject(ApiService);
+  private readonly snackBar = inject(MatSnackBar);
 
-  gallery = signal<Gallery>({
+  readonly dialogRef = inject(MatDialogRef<ImagePreviewDialogComponent>);
+  readonly data = inject<ImagePreviewDialogData>(MAT_DIALOG_DATA);
+  readonly environmentApiUrl = environment.apiUrl;
+
+  readonly gallery = signal<Gallery>({
     id: '',
     imageUrl: '',
     uploaded: null,
     unitCode: '',
   });
 
-  constructor(
-    public dialogRef: MatDialogRef<ImagePreviewDialogComponent>,
-    private api: ApiService,
-  ) {}
-
   ngOnInit(): void {
-    this.getImageById(this.data._id);
+    const id = this.data?._id;
+    if (id) {
+      this.getImageById(id);
+    }
   }
 
   getImageById(id: string): void {
-    this.api.getGalleryById(id).subscribe((data: any) => {
-      this.gallery.set(data);
+    this.api.getGalleryById(id).subscribe({
+      next: (data: Gallery) => {
+        if (data) {
+          this.gallery.set(data);
+        }
+      },
+      error: (err: unknown) => {
+        console.error(err);
+        this.snackBar.open('Failed to load image preview', 'Close', {
+          duration: 3000,
+        });
+      },
     });
   }
 }

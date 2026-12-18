@@ -1,11 +1,18 @@
 <div class="image-preview-wrapper">
-  <button class="close-button" mat-icon-button mat-dialog-close>
+  <button
+    type="button"
+    class="close-button"
+    mat-icon-button
+    mat-dialog-close
+    aria-label="Close preview"
+  >
     <mat-icon>close</mat-icon>
   </button>
-  @if (gallery().imageUrl?.length > 0) {
+
+  @if ((gallery().imageUrl?.length ?? 0) > 0) {
     <img
       [src]="environmentApiUrl + gallery().imageUrl"
-      alt="{{ gallery().id }}"
+      [alt]="gallery().unitCode || gallery().id || 'Unit image preview'"
     />
   }
 </div>
