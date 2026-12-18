@@ -8,6 +8,7 @@ import {
   inject,
   input,
   signal,
+  untracked,
 } from '@angular/core';
 import { io } from 'socket.io-client';
 import { Router, RouterLink } from '@angular/router';
@@ -106,21 +107,34 @@ export class UnitDetailsComponent implements OnInit {
   });
   isLoadingResults = signal(false);
   showExpenses = computed(() => this.units().expenses?.length ?? 0);
-  total = computed(() =>
-    (this.units().expenses ?? []).reduce(
-      (accum: number, x: any) => accum + (Number(x.amount) || 0),
+
+  readonly total = computed(() => {
+    const unit = this.units();
+    const expenses = unit?.expenses;
+
+    if (!Array.isArray(expenses)) {
+      return 0;
+    }
+
+    return expenses.reduce(
+      (accum: number, item: { amount?: unknown }) =>
+        accum + (Number(item?.amount) || 0),
       0,
-    ),
-  );
+    );
+  });
 
   constructor() {
     effect(() => {
       const unitId = this.id();
       const imageId = this.imgId();
 
-      if (unitId) {
-        this.getUnitsDetails(unitId, imageId);
+      if (!unitId) {
+        return;
       }
+
+      untracked(() => {
+        this.getUnitsDetails(unitId, imageId);
+      });
     });
   }
 
@@ -141,10 +155,20 @@ export class UnitDetailsComponent implements OnInit {
   }
 
   getUnitsDetails(id: string, imgId?: string) {
+    const request$ = this.api.getUnitsById(id, imgId);
+    if (!request$) {
+      console.error('getUnitsById returned undefined', { id, imgId });
+      this.isLoadingResults.set(false);
+      return;
+    }
+
     this.isLoadingResults.set(true);
-    this.api.getUnitsById(id, imgId).subscribe({
+    request$.subscribe({
       next: (data: any) => {
-        this.units.set(data);
+        this.units.set({
+          ...data,
+          expenses: Array.isArray(data?.expenses) ? data.expenses : [],
+        });
         this.getExpenses(id);
       },
       error: (err) => {
@@ -183,11 +207,19 @@ export class UnitDetailsComponent implements OnInit {
   }
 
   getExpenses(id: string) {
-    this.api.getExpensesByUnitCode(id).subscribe({
+    const request$ = this.api.getExpensesByUnitCode(id);
+    if (!request$) {
+      console.error('getExpensesByUnitCode returned undefined', { id });
+      this.units.update((current) => ({ ...current, expenses: [] }));
+      this.isLoadingResults.set(false);
+      return;
+    }
+
+    request$.subscribe({
       next: (res: any) => {
         this.units.update((current) => ({
           ...current,
-          expenses: res,
+          expenses: Array.isArray(res) ? res : [],
         }));
         this.isLoadingResults.set(false);
       },
